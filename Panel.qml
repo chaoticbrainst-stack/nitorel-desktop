@@ -51,7 +51,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 26
-                    WorkspaceTile { caption: "Tasks"; detail: "Provider not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UI.TasksPane { caption: "Tasks / TickTick"; detail: "Refresh to load tasks"; Layout.fillWidth: true; Layout.fillHeight: true }
                     WorkspaceTile { caption: "Habit"; detail: "Integration pending"; Layout.fillWidth: true; Layout.fillHeight: true }
                     UI.CapturePane { caption: "Dump"; detail: "Draft preview — provider not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
@@ -70,7 +70,7 @@ Item {
                     UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "P2 • Local vault preview • Other providers disconnected"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "P2 • Local vault and TickTick read preview"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
