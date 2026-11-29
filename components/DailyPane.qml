@@ -24,6 +24,12 @@ PanelFrame {
     }
     property string targetKey: JSON.stringify([vaultPath,dailyFolder,day])
     property bool dirty: editor.text !== savedNoteText
+    onTargetKeyChanged: autoLoad.restart()
+    Timer {
+        id: autoLoad
+        interval: 250
+        onTriggered: if (pane.vaultPath && !pane.dirty && !pane.busy && pane.loadedKey !== pane.targetKey) pane.request("daily-read")
+    }
     function request(op) {
         if (busy || !vaultPath) return
         if (op === "daily-read" && dirty) return
