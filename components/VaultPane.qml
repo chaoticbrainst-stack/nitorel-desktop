@@ -21,6 +21,15 @@ PanelFrame {
     onBusyChanged: if (!busy && refreshPending) Qt.callLater(function() { pane.refreshList() })
     property var notes: []
     property string activeNote: ""
+    property string noteRevision: ""
+    property string savedText: ""
+    property bool dirty: preview.text !== savedText
+    property string sentNoteText: ""
+    function saveNote() {
+        if (!configured || busy || !noteRevision || !dirty) return
+        sentNoteText = preview.text
+        request("edit", JSON.stringify({path:activeNote,revision:noteRevision,content:sentNoteText}))
+    }
     property string operation: ""
     property string submittedText: ""
     property string adapterPath: Qt.resolvedUrl("../providers/vault.py").toString().replace(/^file:\/\//, "")
@@ -55,8 +64,14 @@ PanelFrame {
                     pane.notes = result.items
                     pane.detail = result.items.length + " Markdown files"
                 } else if (pane.operation === "read") {
+                    pane.noteRevision = result.revision
+                    pane.savedText = result.content
                     preview.text = result.content
                     pane.detail = pane.activeNote
+                } else if (pane.operation === "edit") {
+                    pane.noteRevision = result.revision
+                    pane.savedText = pane.sentNoteText
+                    pane.detail = "Saved · " + pane.activeNote
                 } else if (pane.operation === "capture") {
                     if (capture.text === pane.submittedText) capture.clear()
                     pane.detail = "Created: " + result.path
@@ -81,8 +96,10 @@ PanelFrame {
             }
             Button {
                 text: "Load"
-                enabled: !pane.busy
+                enabled: !pane.busy && !pane.dirty
                 onClicked: {
+                    pane.noteRevision = ""
+                    pane.savedText = ""
                     pane.configured = false
                     pane.vaultPath = pathInput.text
                     pane.notes = []
@@ -107,8 +124,10 @@ PanelFrame {
                 required property string modelData
                 width: ListView.view.width
                 text: modelData
-                enabled: !pane.busy
+                enabled: !pane.busy && !pane.dirty
                 onClicked: {
+                    pane.noteRevision = ""
+                    pane.savedText = ""
                     pane.activeNote = modelData
                     preview.clear()
                     pane.request("read", modelData)
@@ -120,13 +139,21 @@ PanelFrame {
             Layout.preferredHeight: 100
             TextArea {
                 id: preview
-                readOnly: true
+                readOnly: !pane.noteRevision || pane.busy
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) { pane.saveNote(); event.accepted = true }
+                }
                 wrapMode: TextEdit.Wrap
                 color: pane.foreground
                 textFormat: TextEdit.PlainText
                 placeholderText: "Select a note"
             }
         }
+        RowLayout {
+            Button { text: "Save note"; enabled: pane.dirty && !!pane.noteRevision && !pane.busy; onClicked: pane.saveNote() }
+            Button { text: "Discard edits"; visible: pane.dirty; enabled: !pane.busy; onClicked: discardDialog.open() }
+        }
+        Dialog { id: discardDialog; title: "Discard unsaved note changes?"; modal: true; standardButtons: Dialog.Yes | Dialog.No; onAccepted: preview.text = pane.savedText }
         TextArea {
             id: capture
             Layout.fillWidth: true
