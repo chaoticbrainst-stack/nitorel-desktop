@@ -16,6 +16,16 @@ Rectangle {
     color: surface
     border.color: outline
     radius: 7
+    palette.window: frame.surface
+    palette.base: "#252a2e"
+    palette.alternateBase: frame.surface
+    palette.text: frame.foreground
+    palette.windowText: frame.foreground
+    palette.button: "#30363a"
+    palette.buttonText: frame.foreground
+    palette.placeholderText: frame.muted
+    palette.highlight: "#638a72"
+    palette.highlightedText: "#ffffff"
     data: [ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
