@@ -6,7 +6,7 @@ dest="$HOME/.config/omarchy/plugins/$id"
 for cmd in omarchy-plugin-enable omarchy-plugin-disable omarchy-shell omarchy-restart-shell python3; do
   command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }
 done
-for f in manifest.json Panel.qml WorkspaceTile.qml; do
+for f in manifest.json Panel.qml WorkspaceTile.qml components/PanelFrame.qml components/CapturePane.qml; do
   test -f "$src/$f" || { echo "Missing $f" >&2; exit 1; }
 done
 python3 - "$src/manifest.json" <<'PY'
@@ -26,6 +26,8 @@ if [[ -e "$dest" ]]; then
 fi
 mkdir -p "$dest"
 install -m 644 "$src/manifest.json" "$src/Panel.qml" "$src/WorkspaceTile.qml" "$dest/"
+mkdir -p "$dest/components"
+install -m 644 "$src/components/PanelFrame.qml" "$src/components/CapturePane.qml" "$dest/components/"
 omarchy-restart-shell
 for attempt in {1..15}; do
   if omarchy-shell shell rescanPlugins && omarchy-plugin-enable "$id"; then
