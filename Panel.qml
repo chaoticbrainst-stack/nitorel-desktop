@@ -14,6 +14,7 @@ Item {
     function open(payloadJson) {
         opened = true
         taskPane.refresh()
+        vaultPane.restore()
         console.info("Nitorel P0: open")
     }
     function close() {
@@ -61,13 +62,13 @@ Item {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 42
                     UI.PlannerPane { caption: "Planner"; tasks: taskPane.tasks; loaded: taskPane.updated !== ""; stale: taskPane.stale; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 3 }
-                    UI.CapturePane { caption: "Daily note"; detail: "Draft preview — vault not connected"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 1 }
+                    UI.DailyPane { caption: "Daily note"; detail: "Load today from configured vault"; vaultPath: vaultPane.configured ? vaultPane.vaultPath : ""; dailyFolder: vaultPane.dailyFolder; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 1 }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 32
-                    UI.VaultPane { caption: "Obsidian"; detail: "Choose your vault"; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UI.VaultPane { id: vaultPane; caption: "Obsidian"; detail: "Choose your vault"; Layout.fillWidth: true; Layout.fillHeight: true }
                     UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
