@@ -36,7 +36,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: "nitorel."; color: "#e3e6e7"; font.pixelSize: 26; font.bold: true }
-                Text { text: "Desktop / Native P2"; color: "#a0a9af"; font.pixelSize: 14 }
+                Text { text: "Desktop / Native P3"; color: "#a0a9af"; font.pixelSize: 14 }
                 Item { Layout.fillWidth: true }
                 Rectangle {
                     implicitWidth: 88; implicitHeight: 32; radius: 5; color: "#30363a"
@@ -71,7 +71,7 @@ Item {
                     UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "P3 • TickTick tasks and planner · Read-only"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "P3 • TickTick task management · Planner"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
