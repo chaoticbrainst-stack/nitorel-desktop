@@ -15,13 +15,22 @@ PanelFrame {
     property string operation: ""
     property string sentBody: ""
     property string sentKey: ""
+    property string sentDay: ""
+    Timer {
+        interval: 60000
+        repeat: true
+        running: true
+        onTriggered: if (!pane.dirty && !pane.busy) pane.day = Qt.formatDate(new Date(),"yyyy-MM-dd")
+    }
     property string targetKey: JSON.stringify([vaultPath,dailyFolder,day])
     property bool dirty: editor.text !== savedNoteText
     function request(op) {
         if (busy || !vaultPath) return
+        if (op === "daily-read" && dirty) return
         if (op === "daily-save" && (loadedKey !== targetKey || !revision)) return
         operation = op
         sentKey = targetKey
+        sentDay = day
         sentBody = editor.text
         busy = true
         let p = {folder:dailyFolder,day:day}
@@ -37,13 +46,14 @@ PanelFrame {
             try {
                 let r = JSON.parse(output.text)
                 if (code !== 0 || !r.ok) { pane.detail = r.error || "Daily note request failed"; return }
+                if (pane.sentKey !== pane.targetKey) { pane.detail = "Vault or date changed; load the selected note"; return }
                 if (pane.operation === "daily-read") {
                     pane.savedNoteText = r.content
                     editor.text = r.content
                     pane.loadedKey = pane.sentKey
                 } else pane.savedNoteText = pane.sentBody
                 pane.revision = r.revision
-                pane.detail = pane.operation === "daily-save" ? "Saved · " + pane.day : "Loaded · " + pane.day
+                pane.detail = pane.operation === "daily-save" ? "Saved · " + pane.sentDay : "Loaded · " + pane.sentDay
             } catch(e) { pane.detail = "Invalid vault response" }
         }
     }
