@@ -73,6 +73,12 @@ RowLayout {
         if (connected) { habitPending = true; loadRange(rangeFrom,rangeTo); drain() }
         else request("account",[])
     }
+    Timer {
+        interval: 60000
+        repeat: true
+        running: link.connected
+        onTriggered: if (link.habitDate !== Qt.formatDate(new Date(),"yyyy-MM-dd")) link.refreshHabits()
+    }
     Process {
         id: worker
         stdout: StdioCollector { id: output }
