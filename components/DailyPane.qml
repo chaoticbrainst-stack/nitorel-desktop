@@ -11,12 +11,12 @@ PanelFrame {
     property string day: Qt.formatDate(new Date(), "yyyy-MM-dd")
     property string loadedKey: ""
     property string revision: ""
-    property string baseline: ""
+    property string savedNoteText: ""
     property string operation: ""
     property string sentBody: ""
     property string sentKey: ""
     property string targetKey: JSON.stringify([vaultPath,dailyFolder,day])
-    property bool dirty: editor.text !== baseline
+    property bool dirty: editor.text !== savedNoteText
     function request(op) {
         if (busy || !vaultPath) return
         if (op === "daily-save" && (loadedKey !== targetKey || !revision)) return
@@ -38,10 +38,10 @@ PanelFrame {
                 let r = JSON.parse(output.text)
                 if (code !== 0 || !r.ok) { pane.detail = r.error || "Daily note request failed"; return }
                 if (pane.operation === "daily-read") {
-                    pane.baseline = r.content
+                    pane.savedNoteText = r.content
                     editor.text = r.content
                     pane.loadedKey = pane.sentKey
-                } else pane.baseline = pane.sentBody
+                } else pane.savedNoteText = pane.sentBody
                 pane.revision = r.revision
                 pane.detail = pane.operation === "daily-save" ? "Saved · " + pane.day : "Loaded · " + pane.day
             } catch(e) { pane.detail = "Invalid vault response" }
@@ -84,6 +84,6 @@ PanelFrame {
         modal: true
         title: "Discard unsaved draft?"
         standardButtons: Dialog.Yes | Dialog.No
-        onAccepted: editor.text = pane.baseline
+        onAccepted: editor.text = pane.savedNoteText
     }
 }
