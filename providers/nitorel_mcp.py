@@ -153,6 +153,16 @@ def main():
             data = {"disconnected":True}
         elif op == "account":
             data = call(access(),"get_account",{})
+        elif op == "habits":
+            day = date.fromisoformat(sys.argv[2]).isoformat()
+            token = access()
+            available = rpc(token,"tools/list").get("tools",[])
+            if not any(t.get("name") == "list_habits" for t in available):
+                print(json.dumps({"ok":False,"error":"Habit MCP tool not deployed"}))
+                return 1
+            data = call(token,"list_habits",{"date":day})
+            if data.get("date") != day or not isinstance(data.get("habits"),list):
+                raise ValueError("Invalid Habit response")
         elif op == "planner":
             start,end = map(date.fromisoformat,sys.argv[2:4])
             if not 0 <= (end-start).days <= 61:
