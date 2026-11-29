@@ -28,16 +28,18 @@ def normalize(raw):
 def main():
     try:
         binary = shutil.which("ticktick")
-        if not binary:
-            candidates = sorted((Path.home()/".local/share/mise/installs/node").glob("*/bin/ticktick"), reverse=True)
-            binary = next((str(p) for p in candidates if p.is_file() and os.access(p, os.X_OK)), None)
+        if not binary or "/mise/shims/" in binary:
+            def version_key(p):
+                return tuple(int(x) for x in p.parent.parent.name.split(".") if x.isdigit())
+            candidates = sorted((Path.home()/".local/share/mise/installs/node").glob("*/bin/ticktick"), key=version_key, reverse=True)
+            binary = next((str(p) for p in candidates if p.is_file() and os.access(p, os.X_OK) and (p.parent/"node").is_file()), binary)
         if not binary:
             raise ValueError("TickTick CLI not found")
         env = dict(os.environ)
         env["PATH"] = str(Path(binary).parent) + os.pathsep + env.get("PATH", "")
         proc = subprocess.run([binary,"task","filter","--status","0","--json"], capture_output=True, text=True, timeout=30, env=env)
         if proc.returncode:
-            raise ValueError("TickTick CLI failed; check authentication and version in terminal")
+            raise ValueError(f"TickTick CLI failed (exit {proc.returncode}); check Node/mise and authentication in terminal")
         try:
             raw = json.loads(proc.stdout)
         except json.JSONDecodeError:
