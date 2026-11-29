@@ -105,9 +105,10 @@ PanelFrame {
         anchors.centerIn: parent
         modal: true
         title: "Delete TickTick task?"
+        width: Math.min(360, parent.width - 24)
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: { if (pane.selectedTask) pane.request("delete",pane.selectedTask) }
-        contentItem: Text { text: pane.selectedTask ? pane.selectedTask.title : ""; textFormat: Text.PlainText; color: pane.foreground; wrapMode: Text.Wrap; implicitWidth: 280 }
+        contentItem: Text { text: pane.selectedTask ? pane.selectedTask.title : ""; textFormat: Text.PlainText; color: pane.foreground; wrapMode: Text.Wrap }
     }
     ColumnLayout {
         anchors.fill: parent
