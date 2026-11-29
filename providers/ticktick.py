@@ -51,8 +51,9 @@ def command_for(op, payload):
         if not task_id or not project:
             raise ValueError("Task and project IDs are required")
         args += [task_id, "--id="+task_id]
-    if project:
-        args += ["--project="+project]
+    if not project:
+        raise ValueError("Select a TickTick project")
+    args += ["--project="+project]
     args += ["--title="+title.strip()]
     priority = payload.get("priority")
     if priority is not None:
@@ -69,6 +70,16 @@ def command_for(op, payload):
             datetime.fromisoformat(due.replace("Z","+00:00"))
             args += ["--due-date="+due]
     return args + ["--json"]
+
+def normalize_projects(raw):
+    if isinstance(raw, dict):
+        raw = raw.get("data", raw.get("projects"))
+    if not isinstance(raw, list):
+        raise ValueError("Unexpected project response")
+    return [{"id": p["id"], "name": p["name"], "color": p.get("color") or "#a0a9af"}
+            for p in raw if isinstance(p, dict) and isinstance(p.get("id"), str)
+            and p["id"] and isinstance(p.get("name"), str) and p.get("kind", "TASK") == "TASK"
+            and not p.get("closed")]
 
 def main():
     try:
@@ -101,7 +112,17 @@ def main():
             raw = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
             if not raw:
                 raise ValueError("Empty CLI response")
-        print(json.dumps({"ok":True,"items":normalize(raw)},ensure_ascii=False))
+        items = normalize(raw)
+        projects = []
+        project_error = ""
+        try:
+            result = subprocess.run([binary,"project","list","--json"], capture_output=True, text=True, timeout=20, env=env)
+            if result.returncode:
+                raise ValueError("Project list failed")
+            projects = normalize_projects(json.loads(result.stdout))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            project_error = "Projects unavailable; refresh before creating tasks"
+        print(json.dumps({"ok":True,"items":items,"projects":projects,"projectError":project_error},ensure_ascii=False))
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
         print(json.dumps({"ok":False,"error":str(exc)}))
         return 1
