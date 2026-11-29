@@ -199,6 +199,27 @@ def operation_key(payload):
     return key
 
 
+DUMP_PAGE = 50
+
+
+def dump_list_name(value):
+    """An empty name selects the Inbox: notes without a [[list]] link."""
+    if value is None:
+        return ""
+    if not isinstance(value, str) or len(value.strip()) > 80:
+        raise McpFailure("Dump list names are limited to 80 characters")
+    return value.strip()
+
+
+def dump_names(values, size, limit):
+    names = []
+    for value in values if isinstance(values, list) else []:
+        name = value.strip() if isinstance(value, str) else ""
+        if name and len(name) <= size and name.casefold() not in {known.casefold() for known in names}:
+            names.append(name)
+    return names[:limit]
+
+
 def operation(op, payload):
     if op == "connect":
         return login()
@@ -250,20 +271,35 @@ def operation(op, payload):
     if op == "dump-list":
         if "dump:read" not in (session.get("scope") or "").split():
             raise McpFailure("Authorize Nitorel Dump read access in Settings")
-        data = call(token, "get_dump_inbox", {})
+        name = dump_list_name(payload.get("list"))
+        arguments = {"limit": DUMP_PAGE}
+        if name:
+            arguments["list"] = name
+        data = call(token, "get_dump_inbox", arguments)
         if not isinstance(data.get("items"), list) or type(data.get("count")) is not int:
             raise ValueError("Invalid Dump response")
-        return data
+        items = [{"id": item["id"], "text": item["text"], "createdAt": item.get("createdAt")}
+                 for item in data["items"]
+                 if isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("text"), str)]
+        return {"list": name, "count": data["count"], "items": items,
+                "lists": dump_names(data.get("lists"), 80, 100), "tags": dump_names(data.get("tags"), 60, 100)}
     if op == "dump-capture":
         require_scope(session, "dump:write")
         body = payload["text"].strip()
         if not 1 <= len(body) <= 2000:
             raise ValueError("Capture must contain 1–2,000 characters")
-        data = call(token, "capture_dump_note", {"text": body, "list": payload.get("list", ""),
-                    "tags": payload.get("tags", []), "operation_id": operation_key(payload)})
+        name = dump_list_name(payload.get("list"))
+        tags = payload.get("tags", [])
+        if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
+            raise ValueError("Invalid Dump tags")
+        tags = list(dict.fromkeys(tag.strip().lstrip("#").strip() for tag in tags if tag.strip().lstrip("#").strip()))
+        if len(tags) > 20 or any(len(tag) > 60 for tag in tags):
+            raise McpFailure("Use up to 20 tags of at most 60 characters")
+        data = call(token, "capture_dump_note", {"text": body, "list": name,
+                    "tags": tags, "operation_id": operation_key(payload)})
         if data.get("operation_id") != payload["operationId"] or not data.get("id"):
             raise McpFailure("Dump write was not acknowledged")
-        return data
+        return {**data, "list": name}
     raise ValueError("Unsupported operation")
 
 

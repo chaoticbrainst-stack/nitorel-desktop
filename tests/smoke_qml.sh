@@ -14,6 +14,7 @@ printf '{"vault":"%s","dailyFolder":"Daily","dailyFormat":"yyyy-MM-dd"}\n' "$scr
 printf '# Fixture note\n\nA note for the workspace smoke test.\n' > "$scratch/vault/Fixture.md"
 printf '# Daily note\n\n- [ ] Review today\n' > "$scratch/vault/Daily/$(date +%F).md"
 export NITOREL_FIXTURE_DAY="$(date +%F)"
+export NITOREL_FIXTURE_DUMP="$scratch/dump-capture.json"
 export NITOREL_SCREENSHOT_PATH="${1:-}"
 if [[ -n "$NITOREL_SCREENSHOT_PATH" ]]; then
   NITOREL_SCREENSHOT_PATH="$(realpath -m -- "$NITOREL_SCREENSHOT_PATH")"
@@ -37,7 +38,24 @@ elif script == "tasks.py" and operation == "list":
                       {"id": "2", "title": "Prepare afternoon notes", "due": day+"T15:30:00", "projectId": "design", "priority": 1}],
             "projects": [{"id": "design", "name": "Product"}], "capabilities": {"create": True, "undo": True}}
 elif script == "nitorel_mcp.py" and operation == "account":
-    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True}}}
+    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True, "dumpRead": True, "dumpWrite": True}}}
+elif script == "nitorel_mcp.py" and operation == "dump-list":
+    import time
+    name = json.loads(sys.stdin.read() or "{}").get("list", "")
+    now = int(time.time() * 1000)
+    notes = {"": [{"id": "i1", "text": "Inbox thought #idea", "createdAt": now - 120000}],
+             "Work": [{"id": "w1", "text": "Ship release [[Work]]", "createdAt": now - 7200000}]}
+    if os.path.exists(os.environ["NITOREL_FIXTURE_DUMP"]):
+        with open(os.environ["NITOREL_FIXTURE_DUMP"]) as saved:
+            capture = json.load(saved)
+        notes.setdefault(capture["list"], []).insert(0, {"id": "new", "text": capture["text"], "createdAt": now})
+    items = notes.get(name, [])
+    data = {"data": {"list": name, "count": len(items), "items": items, "lists": ["Work", "Reading"], "tags": ["idea"]}}
+elif script == "nitorel_mcp.py" and operation == "dump-capture":
+    payload = json.loads(sys.stdin.read())
+    with open(os.environ["NITOREL_FIXTURE_DUMP"], "w") as saved:
+        json.dump(payload, saved)
+    data = {"data": {"id": "new", "operation_id": payload["operationId"], "list": payload["list"]}}
 elif script == "nitorel_mcp.py" and operation == "habits":
     data = {"data": {"date": day, "habits": [{"id": "habit", "name": "Read", "progress": 10, "target": 20, "complete": False}]}}
 elif script == "hermes.py" and operation == "list":

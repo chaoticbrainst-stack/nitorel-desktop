@@ -54,8 +54,45 @@ ShellRoot {
                 step++
                 return
             }
-            if ((!vault.noteRevision || !vault.savedText.includes("Fixture note")) && attempts++ < 15) return
-            if (!check(vault.savedText.includes("Fixture note"), "open fixture Markdown")) return
+            const dump = panel.panels.find(pane => pane.panelKey === "dump")
+            if (step === 2) {
+                if ((!vault.noteRevision || !vault.savedText.includes("Fixture note")) && attempts++ < 15) return
+                if (!check(vault.savedText.includes("Fixture note"), "open fixture Markdown")) return
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 3) {
+                if (!dump.loaded && attempts++ < 30) return
+                if (!check(dump.selectedList === "" && dump.notes.length === 1 && dump.notes[0].id === "i1", "Dump inbox loaded: " + dump.detail) ||
+                    !check(JSON.stringify(dump.lists) === '["Work","Reading"]', "Dump list names loaded")) return
+                dump.selectList("Work")
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 4) {
+                if (!(dump.loaded && dump.loadedList === "Work") && attempts++ < 30) return
+                if (!check(dump.notes.length === 1 && dump.notes[0].id === "w1", "Dump list notes loaded: " + dump.detail) ||
+                    !check(dump.displayText(dump.notes[0].text) === "Ship release", "current list link hidden")) return
+                dump.selectList("")
+                dump.selectList("Work")
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 5) {
+                if (!(dump.loaded && dump.loadedList === "Work" && !dump.busy) && attempts++ < 30) return
+                if (!check(dump.selectedList === "Work" && dump.notes[0].id === "w1", "rapid list switch settles on latest list")) return
+                dump.draft = "Smoke capture"
+                dump.submit()
+                attempts = 0
+                step++
+                return
+            }
+            if (!dump.notes.some(note => note.id === "new") && attempts++ < 30) return
+            if (!check(dump.selectedList === "Work" && dump.notes[0].id === "new", "Dump list refreshed after capture: " + dump.detail) ||
+                !check(dump.draft === "", "Dump draft cleared after acknowledged save")) return
             running = false
             function finish() {
                 panel.close()
