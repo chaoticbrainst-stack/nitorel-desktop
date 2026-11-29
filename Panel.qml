@@ -15,6 +15,8 @@ Item {
         opened = true
         taskPane.refresh()
         vaultPane.restore()
+        nitorelLink.loadRange(plannerPane.visibleFrom, plannerPane.visibleTo)
+        nitorelLink.refresh()
         console.info("Nitorel P0: open")
     }
     function close() {
@@ -37,8 +39,9 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: "nitorel."; color: "#e3e6e7"; font.pixelSize: 26; font.bold: true }
-                Text { text: "Desktop / Native P3"; color: "#a0a9af"; font.pixelSize: 14 }
+                Text { text: "Desktop / Native P5"; color: "#a0a9af"; font.pixelSize: 14 }
                 Item { Layout.fillWidth: true }
+                UI.NitorelLink { id: nitorelLink }
                 Rectangle {
                     implicitWidth: 88; implicitHeight: 32; radius: 5; color: "#30363a"
                     Text { anchors.centerIn: parent; text: "Close"; color: "#e3e6e7" }
@@ -61,7 +64,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 42
-                    UI.PlannerPane { caption: "Planner"; tasks: taskPane.tasks; loaded: taskPane.updated !== ""; stale: taskPane.stale; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 3 }
+                    UI.PlannerPane { id: plannerPane; caption: "Planner"; nitorelEntries: nitorelLink.entries; nitorelConnected: nitorelLink.connected; nitorelLoaded: nitorelLink.plannerLoaded; nitorelStale: nitorelLink.plannerStale; nitorelFrom: nitorelLink.loadedFrom; nitorelTo: nitorelLink.loadedTo; onRangeRequested: (from, to) => nitorelLink.loadRange(from,to); tasks: taskPane.tasks; loaded: taskPane.updated !== ""; stale: taskPane.stale; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 3 }
                     UI.DailyPane { caption: "Daily note"; detail: "Load today from configured vault"; vaultPath: vaultPane.configured ? vaultPane.vaultPath : ""; dailyFolder: vaultPane.dailyFolder; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 1 }
                 }
                 ColumnLayout {
@@ -72,7 +75,7 @@ Item {
                     UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "P3 • TickTick task management · Planner"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "P5 • TickTick + Nitorel Planner · MCP read-only"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
