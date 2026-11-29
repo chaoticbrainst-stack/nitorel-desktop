@@ -25,7 +25,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def http(url, body=None, token=None, form=False):
     if not (url.startswith(AUTH+"/") or url == MCP):
         raise ValueError("Unexpected endpoint")
-    headers = {"Accept":"application/json, text/event-stream"}
+    headers = {"Accept":"application/json, text/event-stream", "User-Agent":"NitorelDesktop/0.1 (Linux; MCP client)"}
     if token:
         headers["Authorization"] = "Bearer "+token
         headers["MCP-Protocol-Version"] = VERSION
@@ -34,11 +34,17 @@ def http(url, body=None, token=None, form=False):
         data = (urllib.parse.urlencode(body) if form else json.dumps(body)).encode()
         headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
     request = urllib.request.Request(url, data=data, headers=headers)
-    with urllib.request.build_opener(NoRedirect()).open(request, timeout=20) as response:
-        raw = response.read(2000001)
-        if len(raw)>2000000:
-            raise ValueError("Response too large")
-        return json.loads(raw) if raw else {}
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(request, timeout=20) as response:
+            raw = response.read(2000001)
+            if len(raw)>2000000:
+                raise ValueError("Response too large")
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        e.nitorel_endpoint = urllib.parse.urlsplit(url).netloc + urllib.parse.urlsplit(url).path
+        e.nitorel_method = request.get_method()
+        e.nitorel_cf_mitigated = e.headers.get("cf-mitigated","") == "challenge"
+        raise
 
 def metadata():
     m = http(AUTH+"/.well-known/oauth-authorization-server")
@@ -156,7 +162,7 @@ def main():
             raise ValueError("Unsupported operation")
         print(json.dumps({"ok":True,"data":data},ensure_ascii=False))
     except urllib.error.HTTPError as e:
-        print(json.dumps({"ok":False,"error":"HTTP "+str(e.code)+"; check authorization or reconnect"}))
+        print(json.dumps({"ok":False,"error":"HTTP "+str(e.code),"endpoint":getattr(e,"nitorel_endpoint","unknown"),"method":getattr(e,"nitorel_method","unknown"),"cloudflareChallenge":getattr(e,"nitorel_cf_mitigated",False)}))
         return 1
     except Exception:
         print(json.dumps({"ok":False,"error":"MCP operation failed; check Secret Service, network and authorization"}))
