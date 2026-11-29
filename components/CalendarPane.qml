@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtCore
@@ -6,6 +7,8 @@ import QtCore
 PanelFrame {
     id: pane
     property bool active: false
+    needsSetup: loadedRange !== "" && connected.length === 0
+    setupPage: 1
     property var tasks: []
     property string taskProvider: ""
     property date cursor: new Date()
@@ -74,7 +77,7 @@ PanelFrame {
                     task: true,
                     start: task.due,
                     allDay: task.due.length === 10 || task.allDay,
-                    calendarName: taskProvider === "todoist" ? "Todoist" : "TickTick"
+                    calendarName: "TickTick"
                 }));
         return visibleEvents.concat(datedTasks).sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start));
     }
@@ -159,14 +162,14 @@ PanelFrame {
                     pane.events = result.events;
                     pane.loadedRange = pane.requestedRange;
                     const errors = Object.keys(result.errors).map(name => name + ": " + result.errors[name]);
-                    pane.detail = errors.length ? errors.join(" · ") : pane.connected.length ? qsTr("%1 calendars").arg(pane.calendars.length) : qsTr("Connect Google Calendar or iCloud in Settings");
+                    pane.detail = errors.length ? errors.join(" · ") : pane.connected.length ? pane.strings.tn("%1 calendars", pane.calendars.length).arg(Commons.I18n.formatNumber(pane.calendars.length)) : strings.t("Connect Google Calendar or iCloud in Settings");
                 } else
-                    pane.detail = result.error;
+                    pane.detail = pane.strings.t(result.error);
             } else if (result.ok) {
                 editor.close();
                 pane.refreshPending = true;
             } else
-                pane.dialogError = result.error;
+                pane.dialogError = pane.strings.t(result.error);
             if (pane.refreshPending) {
                 pane.refreshPending = false;
                 Qt.callLater(pane.refresh);
@@ -185,99 +188,286 @@ PanelFrame {
     }
     busy: client.busy
 
+    function title() {
+        if (mode === "Month")
+            return formatDate(cursor, "MMMM yyyy");
+        if (mode === "Day")
+            return formatDate(cursor, "dddd, d MMMM");
+        const days = range();
+        const first = days[0], last = days[days.length - 1];
+        return first.getMonth() === last.getMonth() ? formatDate(first, "d") + " – " + formatDate(last, "d MMMM yyyy") : formatDate(first, "d MMM") + " – " + formatDate(last, "d MMM yyyy");
+    }
+    function entryText(entry) {
+        return (entry.allDay ? "" : formatDate(new Date(entry.start), "HH:mm") + "  ") + entry.title;
+    }
+    readonly property string todayKey: key(new Date())
+    readonly property var modes: [["Day", strings.t("Day")], ["Week", strings.t("Week")], ["Month", strings.t("Month")]]
+
+    component EntryChip: AbstractButton {
+        id: chip
+        required property var entry
+        property bool dense: false
+        implicitHeight: dense ? 18 : 24
+        hoverEnabled: true
+        Accessible.name: entry.title + " · " + entry.calendarName
+        ToolTip.visible: hovered && dense
+        ToolTip.text: pane.entryText(entry) + " · " + entry.calendarName
+        ToolTip.delay: 400
+        onClicked: if (!entry.task)
+            pane.openEvent(entry)
+        background: Rectangle {
+            radius: 4
+            color: chip.entry.task ? Qt.alpha(pane.accent, chip.hovered ? 0.22 : 0.12) : Qt.alpha(chip.entry.color || pane.accent, chip.hovered ? 0.26 : 0.15)
+            Rectangle {
+                width: 3
+                height: parent.height
+                radius: 1.5
+                color: chip.entry.task ? pane.accent : chip.entry.color || pane.accent
+            }
+        }
+        contentItem: Text {
+            leftPadding: 8
+            rightPadding: 4
+            verticalAlignment: Text.AlignVCenter
+            text: (chip.entry.task ? "○ " : "") + pane.entryText(chip.entry)
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: pane.foreground
+            font.pixelSize: chip.dense ? 10 : 12
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
+        spacing: 8
         RowLayout {
             Layout.fillWidth: true
+            spacing: 4
             WorkspaceButton {
-                text: "‹"
-                Accessible.name: qsTr("Previous range")
+                subtle: true
+                text: Commons.I18n.rightToLeft ? "›" : "‹"
+                font.pixelSize: 15
+                Accessible.name: strings.t("Previous range")
                 onClicked: pane.move(-1)
             }
             WorkspaceButton {
-                text: qsTr("Today")
+                text: strings.t("Today")
                 onClicked: pane.cursor = new Date()
             }
             WorkspaceButton {
-                text: "›"
-                Accessible.name: qsTr("Next range")
+                subtle: true
+                text: Commons.I18n.rightToLeft ? "‹" : "›"
+                font.pixelSize: 15
+                Accessible.name: strings.t("Next range")
                 onClicked: pane.move(1)
             }
-            Item {
+            Text {
                 Layout.fillWidth: true
+                Layout.leftMargin: 6
+                text: pane.title()
+                font.pixelSize: 15
+                font.bold: true
+                color: pane.foreground
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
             }
-            WorkspaceSelect {
-                model: ["Day", "Week", "Month"]
-                currentIndex: 1
-                onActivated: pane.mode = currentText
+            Rectangle {
+                implicitWidth: modeRow.implicitWidth + 4
+                implicitHeight: 30
+                radius: 7
+                color: Qt.alpha(pane.outline, 0.35)
+                Row {
+                    id: modeRow
+                    anchors.centerIn: parent
+                    spacing: 2
+                    Repeater {
+                        model: pane.modes
+                        WorkspaceButton {
+                            required property var modelData
+                            implicitHeight: 26
+                            leftPadding: 9
+                            rightPadding: 9
+                            font.pixelSize: 11
+                            subtle: pane.mode !== modelData[0]
+                            primary: pane.mode === modelData[0]
+                            text: modelData[1]
+                            onClicked: pane.mode = modelData[0]
+                        }
+                    }
+                }
             }
             WorkspaceButton {
-                text: qsTr("Calendars")
+                subtle: true
+                text: strings.t("Calendars")
                 enabled: pane.calendars.length > 0
                 onClicked: calendarsMenu.popup()
             }
             WorkspaceButton {
+                primary: true
                 text: "+"
-                Accessible.name: qsTr("Create event")
+                font.pixelSize: 15
+                Accessible.name: strings.t("Create event")
+                ToolTip.visible: hovered
+                ToolTip.text: strings.t("New event")
                 enabled: !client.busy && pane.calendars.some(item => item.writable && !pane.isHidden(item))
                 onClicked: pane.openEvent(null)
             }
         }
-        Label {
-            text: Qt.formatDate(pane.cursor, pane.mode === "Month" ? "MMMM yyyy" : "ddd, d MMMM yyyy")
-            font.pixelSize: 17
-            color: pane.foreground
-        }
         ScrollView {
             id: schedule
+            visible: pane.mode !== "Month"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
-            GridLayout {
+            Column {
                 width: schedule.availableWidth
-                columns: pane.mode === "Month" ? 7 : 1
-                columnSpacing: 3
-                rowSpacing: 3
                 Repeater {
-                    model: pane.range()
+                    model: pane.mode !== "Month" ? pane.range() : []
                     Rectangle {
-                        id: cell
+                        id: dayRow
+                        required property var modelData
+                        required property int index
+                        readonly property bool today: pane.key(modelData) === pane.todayKey
+                        readonly property var dayEntries: pane.entries(modelData)
+                        width: parent.width
+                        height: Math.max(pane.mode === "Day" ? 120 : 44, dayEntries.length * 27 + 12)
+                        radius: 6
+                        color: today ? Qt.alpha(pane.accent, 0.07) : "transparent"
+                        Rectangle {
+                            visible: dayRow.index > 0
+                            width: parent.width
+                            height: 1
+                            color: Qt.alpha(pane.outline, 0.55)
+                        }
+                        Column {
+                            id: dayLabel
+                            x: 8
+                            y: 7
+                            width: 52
+                            Text {
+                                textFormat: Text.PlainText
+                                text: pane.formatDate(dayRow.modelData, "ddd").toLocaleUpperCase()
+                                color: dayRow.today ? pane.accent : pane.muted
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                text: Qt.formatDate(dayRow.modelData, "d")
+                                color: dayRow.today ? pane.accent : pane.foreground
+                                font.pixelSize: 18
+                                font.bold: dayRow.today
+                            }
+                        }
+                        Column {
+                            x: 68
+                            y: 7
+                            width: parent.width - 76
+                            spacing: 3
+                            Repeater {
+                                model: dayRow.dayEntries
+                                EntryChip {
+                                    required property var modelData
+                                    entry: modelData
+                                    width: parent.width
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ColumnLayout {
+            visible: pane.mode === "Month"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 2
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 3
+                Repeater {
+                    model: pane.mode === "Month" ? pane.range().slice(0, 7) : []
+                    Text {
+                        textFormat: Text.PlainText
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
-                        Layout.alignment: Qt.AlignTop
-                        Layout.preferredHeight: Math.max(pane.mode === "Day" ? 80 : 54, contents.implicitHeight + 10)
-                        color: pane.surface
-                        border.color: pane.key(modelData) === pane.key(new Date()) ? pane.accent : pane.outline
-                        Column {
-                            id: contents
-                            width: parent.width - 8
+                        horizontalAlignment: Text.AlignHCenter
+                        text: pane.formatDate(modelData, "ddd")
+                        color: pane.muted
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+                }
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                columns: 7
+                columnSpacing: 3
+                rowSpacing: 3
+                Repeater {
+                    model: pane.mode === "Month" ? pane.range() : []
+                    Rectangle {
+                        id: cell
+                        required property var modelData
+                        readonly property bool today: pane.key(modelData) === pane.todayKey
+                        readonly property bool inMonth: modelData.getMonth() === pane.cursor.getMonth()
+                        readonly property var dayEntries: pane.entries(modelData)
+                        readonly property int fits: Math.max(0, Math.floor((height - 26) / 20))
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 1
+                        Layout.minimumHeight: 48
+                        radius: 6
+                        color: today ? Qt.alpha(pane.accent, 0.08) : inMonth ? Qt.alpha(pane.outline, 0.18) : "transparent"
+                        clip: true
+                        Rectangle {
                             x: 4
                             y: 4
-                            Label {
-                                width: parent.width
-                                text: Qt.formatDate(cell.modelData, pane.mode === "Month" ? "ddd d" : "dddd d")
-                                elide: Text.ElideRight
-                                color: pane.foreground
+                            width: 20
+                            height: 20
+                            radius: 10
+                            color: cell.today ? pane.accent : "transparent"
+                            Text {
+                                textFormat: Text.PlainText
+                                anchors.centerIn: parent
+                                text: cell.modelData.getDate()
+                                color: cell.today ? pane.baseBackground : cell.inMonth ? pane.foreground : pane.muted
+                                font.pixelSize: 11
+                                font.bold: cell.today
                             }
+                        }
+                        Column {
+                            x: 3
+                            y: 26
+                            width: parent.width - 6
+                            spacing: 2
                             Repeater {
-                                model: pane.entries(cell.modelData)
-                                delegate: ItemDelegate {
+                                model: cell.dayEntries.length > cell.fits ? cell.dayEntries.slice(0, Math.max(0, cell.fits - 1)) : cell.dayEntries
+                                EntryChip {
                                     required property var modelData
+                                    entry: modelData
+                                    dense: true
                                     width: parent.width
-                                    Accessible.name: modelData.title + " · " + modelData.calendarName
-                                    onClicked: if (!modelData.task)
-                                        pane.openEvent(modelData)
-                                    background: Rectangle {
-                                        color: modelData.task ? Qt.alpha(pane.accent, 0.16) : Qt.alpha(modelData.color || pane.foreground, 0.14)
-                                    }
-                                    contentItem: Label {
-                                        text: (modelData.task ? "□ " : "") + (modelData.allDay ? "" : Qt.formatTime(new Date(modelData.start), "HH:mm") + " ") + modelData.title
-                                        textFormat: Text.PlainText
-                                        color: pane.foreground
-                                        wrapMode: Text.Wrap
-                                    }
                                 }
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                visible: cell.dayEntries.length > cell.fits
+                                text: strings.t("+%1 more").arg(cell.dayEntries.length - Math.max(0, cell.fits - 1))
+                                color: pane.muted
+                                font.pixelSize: 10
+                                leftPadding: 4
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            z: -1
+                            onDoubleClicked: {
+                                pane.cursor = cell.modelData;
+                                pane.mode = "Day";
                             }
                         }
                     }
@@ -291,7 +481,18 @@ PanelFrame {
         Instantiator {
             model: pane.calendars
             delegate: MenuItem {
+                id: calendarItem
                 required property var modelData
+                contentItem: Text {
+                    leftPadding: !calendarItem.mirrored && calendarItem.indicator ? calendarItem.indicator.width + calendarItem.spacing : 0
+                    rightPadding: calendarItem.mirrored && calendarItem.indicator ? calendarItem.indicator.width + calendarItem.spacing : 0
+                    text: calendarItem.text
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                    color: calendarItem.palette.text
+                    font: calendarItem.font
+                }
                 text: modelData.name
                 checkable: true
                 checked: !pane.isHidden(modelData)
@@ -307,7 +508,7 @@ PanelFrame {
         width: 440
         parent: Overlay.overlay
         anchors.centerIn: parent
-        title: pane.selectedEvent ? qsTr("Event details") : qsTr("New event")
+        title: pane.selectedEvent ? strings.t("Event details") : strings.t("New event")
         modal: true
         readonly property bool editable: !pane.selectedEvent || pane.selectedEvent.writable
         ColumnLayout {
@@ -328,39 +529,40 @@ PanelFrame {
                 id: titleField
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                placeholderText: qsTr("Title")
+                placeholderText: strings.t("Title")
             }
             CheckBox {
                 id: allDay
-                text: qsTr("All day")
+                text: strings.t("All day")
                 enabled: editor.editable
             }
             Label {
-                text: allDay.checked ? qsTr("Start and exclusive end (YYYY-MM-DD)") : qsTr("Start and end in local time (YYYY-MM-DD HH:MM)")
+                textFormat: Text.PlainText
+                text: allDay.checked ? strings.t("Start and exclusive end (YYYY-MM-DD)") : strings.t("Start and end in local time (YYYY-MM-DD HH:MM)")
             }
             WorkspaceField {
                 id: startField
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                Accessible.name: qsTr("Start")
+                Accessible.name: strings.t("Start")
             }
             WorkspaceField {
                 id: endField
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                Accessible.name: qsTr("End")
+                Accessible.name: strings.t("End")
             }
             WorkspaceField {
                 id: recurrence
                 visible: !pane.selectedEvent
                 Layout.fillWidth: true
-                placeholderText: qsTr("Optional recurrence, e.g. FREQ=WEEKLY")
+                placeholderText: strings.t("Optional recurrence, e.g. FREQ=WEEKLY")
             }
             WorkspaceEditor {
                 id: description
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                placeholderText: qsTr("Description")
+                placeholderText: strings.t("Description")
                 textFormat: TextEdit.PlainText
             }
             Label {
@@ -372,19 +574,19 @@ PanelFrame {
             }
             RowLayout {
                 WorkspaceButton {
-                    text: qsTr("Save")
+                    text: strings.t("Save")
                     visible: editor.editable
                     enabled: !client.busy && titleField.text.trim().length > 0
                     onClicked: pane.saveEvent(pane.selectedEvent ? "update" : "create")
                 }
                 WorkspaceButton {
-                    text: qsTr("Delete")
+                    text: strings.t("Delete")
                     visible: !!pane.selectedEvent && editor.editable
                     enabled: !client.busy
                     onClicked: confirmDelete.open()
                 }
                 WorkspaceButton {
-                    text: qsTr("Close")
+                    text: strings.t("Close")
                     enabled: !client.busy
                     onClicked: editor.close()
                 }
@@ -395,7 +597,7 @@ PanelFrame {
         id: confirmDelete
         parent: Overlay.overlay
         anchors.centerIn: parent
-        title: qsTr("Delete this event?")
+        title: strings.t("Delete this event?")
         modal: true
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: pane.saveEvent("delete")

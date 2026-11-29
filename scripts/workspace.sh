@@ -4,12 +4,14 @@ set -euo pipefail
 config="${XDG_CONFIG_HOME:-$HOME/.config}/nitorel-desktop/workspace"
 ws=""
 wait_for_shell=false
-if [[ "${1:-}" == --wait ]]; then
-  wait_for_shell=true
-  ws="${2:-}"
-elif [[ -n "${1:-}" ]]; then
-  ws="$1"
-fi
+focus=false
+# --wait: login autostart, wait for the shell. --focus: also switch to the workspace (bar button, keybinding).
+case "${1:-}" in
+  --wait) wait_for_shell=true; ws="${2:-}" ;;
+  --focus) focus=true; ws="${2:-}" ;;
+  "") ;;
+  *) ws="$1" ;;
+esac
 if [[ -z "$ws" ]]; then
   if [[ -f "$config" ]]; then read -r ws < "$config"; else ws=9; fi
 fi
@@ -41,6 +43,9 @@ for i in {1..20}; do
     tmp="$(mktemp "$(dirname "$config")/.workspace.XXXXXX")"
     printf '%s\n' "$ws" > "$tmp"
     mv -f -- "$tmp" "$config"
+    if $focus; then
+      hyprctl dispatch "hl.dsp.focus({ workspace = \"$ws\" })" >/dev/null
+    fi
     echo "Verified: one tiled Nitorel window on workspace $ws (preference saved)"
     exit 0
   fi

@@ -44,7 +44,7 @@ Item {
             } catch (error) {
                 result = {
                     ok: false,
-                    error: qsTr("Provider did not return a usable response")
+                    error: "Provider did not return a usable response"
                 };
             }
             const op = client.operation;
@@ -62,7 +62,7 @@ Item {
             client.input = "";
             client.finished(client.operation, {
                 ok: false,
-                error: qsTr("Provider did not respond in time")
+                error: "Provider did not respond in time"
             });
         }
     }

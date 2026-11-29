@@ -4,21 +4,29 @@ set -euo pipefail
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
-mkdir -p "$scratch"/{bin,config/nitorel-desktop,runtime,vault/Daily,cache}
+mkdir -p "$scratch"/{bin,config/nitorel-desktop,runtime,cache}
 chmod 700 "$scratch/runtime"
 ln -s "$repo" "$scratch/plugin"
 ln -s /usr/share/omarchy/shell/Commons "$scratch/Commons"
+ln -s /usr/share/omarchy/shell/Ui "$scratch/Ui"
 cp -- "$repo/tests/workspace_smoke.qml" "$scratch/shell.qml"
 
-printf '{"vault":"%s","dailyFolder":"Daily","dailyFormat":"yyyy-MM-dd"}\n' "$scratch/vault" > "$scratch/config/nitorel-desktop/vault.json"
-printf '# Fixture note\n\nA note for the workspace smoke test.\n' > "$scratch/vault/Fixture.md"
-printf '# Daily note\n\n- [ ] Review today\n' > "$scratch/vault/Daily/$(date +%F).md"
+# NITOREL_SMOKE_LANGUAGE=tr runs the workspace with the Omarchy language set to that code.
+if [[ -n "${NITOREL_SMOKE_LANGUAGE:-}" ]]; then
+  mkdir -p "$scratch/config/omarchy"
+  printf '%s\n' "$NITOREL_SMOKE_LANGUAGE" > "$scratch/config/omarchy/language"
+fi
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 export NITOREL_FIXTURE_DAY="$(date +%F)"
+export NITOREL_FIXTURE_DUMP="$scratch/dump-capture.json"
+export NITOREL_FIXTURE_HABIT="$scratch/habit-checked"
+export NITOREL_FIXTURE_STATE="$scratch/fixture-state"
+mkdir -p "$NITOREL_FIXTURE_STATE"
 export NITOREL_SCREENSHOT_PATH="${1:-}"
 if [[ -n "$NITOREL_SCREENSHOT_PATH" ]]; then
   NITOREL_SCREENSHOT_PATH="$(realpath -m -- "$NITOREL_SCREENSHOT_PATH")"
   # Avoid capturing the first-use dialog in the requested dashboard screenshot.
-  printf '[General]\nonboarded=true\ntaskProvider=todoist\nwindowWidth=1920\nwindowHeight=1040\n' > "$scratch/config/nitorel-desktop-layout.ini"
+  printf '[General]\nonboarded=true\ntaskProvider=ticktick\nwindowWidth=1920\nwindowHeight=1040\n' > "$scratch/config/nitorel-desktop-layout.ini"
 fi
 cat > "$scratch/bin/python3" <<'PY'
 #!/usr/bin/python3
@@ -37,11 +45,76 @@ elif script == "tasks.py" and operation == "list":
                       {"id": "2", "title": "Prepare afternoon notes", "due": day+"T15:30:00", "projectId": "design", "priority": 1}],
             "projects": [{"id": "design", "name": "Product"}], "capabilities": {"create": True, "undo": True}}
 elif script == "nitorel_mcp.py" and operation == "account":
-    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True}}}
+    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True, "habitWrite": True, "dumpRead": True, "dumpWrite": True, "plannerRead": True, "marksOffered": True, "marksRead": True, "marksWrite": True, "dailyRead": True, "dailyWrite": True}}}
+elif script == "nitorel_mcp.py" and operation == "dump-list":
+    import time
+    name = json.loads(sys.stdin.read() or "{}").get("list", "")
+    now = int(time.time() * 1000)
+    notes = {"": [{"id": "i1", "text": "Inbox thought #idea", "createdAt": now - 120000}],
+             "Work": [{"id": "w1", "text": "Ship release [[Work]]", "createdAt": now - 7200000}]}
+    if os.path.exists(os.environ["NITOREL_FIXTURE_DUMP"]):
+        with open(os.environ["NITOREL_FIXTURE_DUMP"]) as saved:
+            capture = json.load(saved)
+        notes.setdefault(capture["list"], []).insert(0, {"id": "new", "text": capture["text"], "createdAt": now})
+    items = notes.get(name, [])
+    data = {"data": {"list": name, "count": len(items), "items": items, "lists": ["Work", "Reading", "Yapılacak", "Fikir", "27in27", "Öğren", "Podcast", "Kitap", "Seyahat", "Alışveriş"], "tags": ["idea"]}}
+elif script == "nitorel_mcp.py" and operation == "dump-capture":
+    payload = json.loads(sys.stdin.read())
+    with open(os.environ["NITOREL_FIXTURE_DUMP"], "w") as saved:
+        json.dump(payload, saved)
+    data = {"data": {"id": "new", "operation_id": payload["operationId"], "list": payload["list"]}}
 elif script == "nitorel_mcp.py" and operation == "habits":
-    data = {"data": {"date": day, "habits": [{"id": "habit", "name": "Read", "progress": 10, "target": 20, "complete": False}]}}
-elif script == "hermes.py" and operation == "list":
-    data = {"sessions": []}
+    done = os.path.exists(os.environ["NITOREL_FIXTURE_HABIT"])
+    data = {"data": {"date": day, "habits": [{"id": "habit", "name": "Read", "progress": 20 if done else 10, "target": 20, "complete": done}]}}
+elif script == "nitorel_mcp.py" and operation == "habit-check-in":
+    payload = json.loads(sys.stdin.read())
+    open(os.environ["NITOREL_FIXTURE_HABIT"], "w").close()
+    data = {"data": {"operation_id": payload["operationId"]}}
+elif script == "nitorel_mcp.py" and operation == "planner-list":
+    payload = json.loads(sys.stdin.read())
+    data = {"data": {"from": payload["from"], "to": payload["to"], "entries": [
+        {"id": "p1", "title": "Pay the electricity bill", "date": day, "time": "10:00", "completed": False},
+        {"id": "p2", "title": "Plan the week", "date": day, "time": None, "completed": True}]}}
+elif script == "nitorel_mcp.py" and operation in {"marks-list", "marks-save", "marks-update"}:
+    state_path = os.path.join(os.environ["NITOREL_FIXTURE_STATE"], "marks.json")
+    marks = json.load(open(state_path)) if os.path.exists(state_path) else [
+        {"id": "m1", "url": "https://example.com/article", "title": "<b>Read</b> this article", "domain": "example.com", "note": "Saved from phone",
+         "tags": [], "collectionId": None, "inbox": True, "readLater": False, "read": False, "favorite": True, "createdAt": 1700000000000, "updatedAt": 1700000000000},
+        {"id": "m2", "url": "https://example.org/paper.pdf", "title": "Research paper", "domain": "example.org", "note": "",
+         "tags": [], "collectionId": "c1", "inbox": True, "readLater": False, "read": False, "favorite": False, "createdAt": 1700000001000, "updatedAt": 1700000001000}]
+    payload = json.loads(sys.stdin.read() or "{}")
+    if operation == "marks-save":
+        marks.insert(0, {"id": "m3", "url": payload["url"], "title": payload["url"], "domain": "nitorel.com", "note": "", "tags": [],
+                         "collectionId": None, "inbox": True, "readLater": False, "read": False, "favorite": False, "createdAt": 1700000002000, "updatedAt": 1700000002000})
+        data = {"data": {"id": "m3", "operation_id": payload["operationId"], "replayed": False, "existing": False}}
+    elif operation == "marks-update":
+        for mark in marks:
+            if mark["id"] == payload["id"]:
+                mark.update({{"read_later": "readLater"}.get(key, key): value for key, value in payload.items() if key not in {"id", "operationId"}})
+        data = {"data": {"id": payload["id"], "operation_id": payload["operationId"], "replayed": False}}
+    else:
+        view = payload.get("view", "inbox")
+        listed = [mark for mark in marks if (view != "inbox" or mark["inbox"]) and (view != "favorites" or mark["favorite"])]
+        data = {"data": {"view": view, "collection": payload.get("collection", ""), "query": payload.get("query", ""), "count": len(listed),
+                         "items": listed, "collections": [{"id": "c1", "name": "Research"}]}}
+    json.dump(marks, open(state_path, "w"))
+elif script == "nitorel_mcp.py" and operation in {"daily-get", "daily-put"}:
+    state_path = os.path.join(os.environ["NITOREL_FIXTURE_STATE"], "daily.json")
+    note = json.load(open(state_path)) if os.path.exists(state_path) else {"body": "# Today\n\n- Review the plan", "updatedAt": 1}
+    payload = json.loads(sys.stdin.read())
+    if operation == "daily-get":
+        data = {"data": {"date": payload["date"], "id": "d1", "body": note["body"], "updatedAt": note["updatedAt"]}}
+    elif payload["body"] == "Edited elsewhere":
+        # Simulates an edit made in Marks after the desktop loaded the note.
+        data = {"data": {"status": "conflict", "date": payload["date"], "body": "Changed in Marks", "updatedAt": note["updatedAt"] + 5}}
+    else:
+        note = {"body": payload["body"], "updatedAt": note["updatedAt"] + 1}
+        data = {"data": {"status": "saved", "date": payload["date"], "id": "d1", "updatedAt": note["updatedAt"]}}
+    json.dump(note, open(state_path, "w"))
+elif script == "nitorel_mcp.py":
+    # Never reach the real Nitorel service from the smoke test.
+    print(json.dumps({"ok": False, "error": "Unexpected fixture operation " + operation}))
+    sys.exit(1)
 else:
     os.execv("/usr/bin/python3", ["/usr/bin/python3", *sys.argv[1:]])
 print(json.dumps({"ok": True, **data}))

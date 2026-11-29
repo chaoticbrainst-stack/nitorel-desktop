@@ -1,40 +1,78 @@
 # Nitorel Desktop
 
-A native personal workspace for Omarchy. Choose optional providers for Tasks, Calendar, Habit, Dump, Obsidian and Hermes from the same settings dialog.
+A keyboard-first Nitorel workspace for [Omarchy](https://omarchy.org). TickTick tasks, your calendars, Nitorel Planner, habits, quick capture, Marks bookmarks and a daily note share one tiled window on its own workspace. The Omarchy bar, theme and workspace switching stay as they are.
 
-This checkout is a development build. See [the verification report](docs/VERIFICATION.md) for tested paths and open production gates.
+Every module is optional. Connect only what you use; the rest shows a **Set up** button that opens the right Settings page. Your data stays with the service or vault that owns it. Nitorel Desktop keeps local preferences and unsaved drafts only.
 
-## Validate
+| Module | Connects to |
+| --- | --- |
+| Tasks | TickTick, through the TickTick CLI |
+| Calendar | Google Calendar and iCloud Calendar (CalDAV), with dated tasks as a separate layer |
+| Planner | [Nitorel Planner](https://day.nitorel.com): the next seven days |
+| Habit | Nitorel Habit check-ins |
+| Dump | Quick capture into Nitorel Dump lists |
+| Marks | [Nitorel Marks](https://marks.nitorel.com) inbox, read later, favorites and collections; add a link in one step |
+| Daily note | One note per day, saved to your Marks inbox |
 
-```bash
-bash scripts/install.sh --check
-python -m unittest discover -s tests
-bash tests/smoke_qml.sh
-bash tests/smoke_install.sh
-```
+Planner, Habit, Dump, Marks and the daily note use one [Nitorel](https://nitorel.com) account.
 
-## Install or update on Omarchy
+The interface follows the language selected under **Setup › Language** in Omarchy, live. English and Turkish are included; other languages fall back to English and can be added as one JSON file each in `i18n/`.
 
-```bash
-bash scripts/install.sh
-```
-
-The installer validates the plugin, backs up the current installation, activates the new files and restores the prior installation if activation fails. It briefly restarts the Omarchy shell. To open the workspace afterward, run the command printed by the installer. The default workspace is 9, and Settings can change it.
-
-To restore a backup printed by the installer, run:
+## Install
 
 ```bash
-bash scripts/rollback.sh /absolute/path/to/nitorel-backup.XXXXXXXX
+omarchy plugin add https://github.com/chaoticbrainst-stack/nitorel-desktop.git --enable
 ```
 
-To remove a fresh installation, run `bash scripts/uninstall.sh`. Uninstall preserves the plugin files and the optional managed autostart file in a backup. Provider accounts and local preferences stay in place.
+Omarchy shows a trust prompt, validates the plugin and enables it. Update later with `omarchy plugin update com.nitorel.desktop`.
+
+## Open
+
+- **Bar button:** after enabling, add the Nitorel Desktop widget to the bar (Omarchy asks where to place it). Click it to open the workspace and switch to it; right-click to show or hide the window.
+- **Keyboard:** bind this command to a key in your Hyprland bindings. Settings › Workspace shows the exact path on your system.
+
+  ```bash
+  bash ~/.config/omarchy/plugins/com.nitorel.desktop/scripts/workspace.sh --focus
+  ```
+
+The window opens tiled on workspace 9 by default. Settings › Workspace changes the number and can start it at login.
+
+Inside the workspace: `Ctrl+K` command palette (configurable), `Ctrl+Shift+N` quick capture to Dump, `Ctrl+Shift+F` search Marks, `Escape` back to all panels, `Ctrl+Enter` saves a capture or sends a message, `Ctrl+S` saves the daily note. In Dump, `Alt+1…9` picks a list.
 
 ## Connect providers
 
-- **TickTick** uses the authenticated CLI already in the user's session. **Todoist** accepts an API token and stores it in the Linux keyring.
-- **Google Calendar** uses a Google OAuth desktop client and opens OAuth in the system browser. **iCloud Calendar** uses an Apple Account and an app-specific password via CalDAV. The iCloud adapter needs the Python `icalendar` module.
-- **Habit and Dump** use the Nitorel account. Supported writes appear when both the tool and its write permission are available.
-- **Obsidian** uses the vault folder selected in Settings.
-- **Hermes** uses the running gateway's loopback API port and key.
+Open **Settings** (or a panel's **Set up** button). On first launch a short setup walks through the same pages.
 
-[Product scope](docs/PRODUCT.md) · [Nitorel account contract](docs/MCP-INTEGRATION.md) · [Security](SECURITY.md)
+- **TickTick** uses the TickTick CLI already signed in on this computer.
+- **Google Calendar** needs a Google OAuth *Desktop* client JSON and signs in through your browser. **iCloud Calendar** uses your Apple Account email and an [app-specific password](https://support.apple.com/en-us/102654); it needs the Python `icalendar` module.
+- **Nitorel** signs in through your browser. Habit check-ins, Dump capture and Marks (including the daily note) each ask for their own permission.
+
+Tokens and passwords are stored in the Linux keyring (Secret Service). Network access goes only to the providers you connect, with timeouts and response size limits.
+
+## Requirements
+
+Omarchy with its shell plugins (Quickshell), Python 3, `secret-tool` for stored credentials, and `hyprctl`/`jq` for the workspace command. Provider-specific tools are only needed for the provider you choose.
+
+## Remove
+
+```bash
+omarchy plugin remove com.nitorel.desktop
+```
+
+Provider accounts and the local preference files under `~/.config/nitorel-desktop*` stay in place; delete them if you no longer need them. Stored credentials can be removed from Settings before removing the plugin.
+
+## Develop
+
+```bash
+bash scripts/install.sh --check   # validate the manifest and Python sources
+python -m unittest discover -s tests
+bash tests/smoke_qml.sh           # offscreen workspace run; NITOREL_SMOKE_LANGUAGE=tr for Turkish
+bash tests/smoke_install.sh       # isolated install, failed-activation recovery and rollback
+bash scripts/install.sh           # install this checkout with automatic rollback on failure
+```
+
+`scripts/install.sh` backs up the current installation and briefly restarts the Omarchy shell. `bash scripts/rollback.sh <backup>` restores a printed backup.
+
+To translate, copy `i18n/en.json` to `i18n/<code>.json` using an Omarchy language code and translate the values. Keep `%1` placeholders; plural entries take the categories your language uses. `tests/test_qml_safety.py` checks catalogs and placeholders.
+
+[Product scope](docs/PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Nitorel account contract](docs/MCP-INTEGRATION.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)

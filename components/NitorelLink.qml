@@ -1,12 +1,16 @@
 import QtQuick
+import qs.Commons as Commons
 
 Item {
     id: link
+    property Commons.Translations strings: Commons.Translations {
+        directory: Qt.resolvedUrl("../i18n")
+    }
     visible: false
     property bool active: false
     property bool connected: false
     property bool busy: provider.busy
-    property string message: qsTr("Connect Nitorel in Settings")
+    property string message: strings.t("Connect Nitorel in Settings")
     property var capabilities: ({})
     property string accountName: ""
     signal accountChanged
@@ -30,16 +34,16 @@ Item {
                 if (result.ok && operation !== "disconnect") {
                     link.capabilities = result.data.capabilities;
                     link.accountName = result.data.name || "Nitorel";
-                    link.message = qsTr("Connected as %1").arg(link.accountName);
+                    link.message = strings.t("Connected as %1").arg(link.accountName);
                     link.connected = true;
                     link.accountChanged();
                 } else if (result.ok || operation === "account") {
                     link.capabilities = ({});
                     link.connected = false;
-                    link.message = result.ok ? qsTr("Nitorel disconnected") : result.error;
+                    link.message = result.ok ? strings.t("Nitorel disconnected") : strings.t(result.error);
                     link.accountChanged();
                 } else
-                    link.message = result.error;
+                    link.message = link.strings.t(result.error);
             }
             link.finished(operation, result);
         }

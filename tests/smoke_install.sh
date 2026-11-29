@@ -17,7 +17,7 @@ FIXTURE
 chmod +x "$test_space"/bin/*
 
 dest="$XDG_CONFIG_HOME/omarchy/plugins/com.nitorel.desktop"
-cp "$repo/manifest.json" "$repo/Panel.qml" "$dest/"
+cp "$repo/manifest.json" "$repo/Panel.qml" "$repo/BarWidget.qml" "$dest/"
 printf 'previous bytes\n' > "$dest/prior.txt"
 if NITOREL_FIXTURE_FAIL=1 bash "$repo/scripts/install.sh"; then
   echo "Expected failed activation" >&2
@@ -28,6 +28,9 @@ test "$(cat "$dest/prior.txt")" = "previous bytes"
 result="$(bash "$repo/scripts/install.sh")"
 test -f "$dest/components/CalendarPane.qml"
 test -f "$dest/providers/workspace.py"
+test -f "$dest/BarWidget.qml"
+test -f "$dest/i18n/en.json"
+test -f "$dest/i18n/tr.json"
 test ! -e "$dest/prior.txt"
 backup="$(sed -n 's/^Rollback backup: //p' <<< "$result")"
 bash "$repo/scripts/rollback.sh" "$backup"
