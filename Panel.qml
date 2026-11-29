@@ -39,7 +39,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: "nitorel."; color: "#e3e6e7"; font.pixelSize: 26; font.bold: true }
-                Text { text: "Desktop / Native P5"; color: "#a0a9af"; font.pixelSize: 14 }
+                Text { text: "Desktop / Native P6"; color: "#a0a9af"; font.pixelSize: 14 }
                 Item { Layout.fillWidth: true }
                 UI.NitorelLink { id: nitorelLink }
                 Rectangle {
@@ -57,7 +57,7 @@ Item {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 26
                     UI.TasksPane { id: taskPane; caption: "Tasks / TickTick"; detail: "Refresh to load tasks"; Layout.fillWidth: true; Layout.fillHeight: true }
-                    WorkspaceTile { caption: "Habit"; detail: "Integration pending"; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UI.HabitPane { caption: "Habit"; detail: nitorelLink.connected ? nitorelLink.habitStatus : "Connect Nitorel"; habits: nitorelLink.habits; connected: nitorelLink.connected; loaded: nitorelLink.habitLoaded; habitDate: nitorelLink.habitDate; busy: nitorelLink.busy; onRefreshRequested: nitorelLink.refreshHabits(); Layout.fillWidth: true; Layout.fillHeight: true }
                     UI.CapturePane { caption: "Dump"; detail: "Draft preview — provider not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
                 ColumnLayout {
@@ -75,7 +75,7 @@ Item {
                     UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "P5 • TickTick + Nitorel Planner · MCP read-only"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "P6 • TickTick + Nitorel Planner + Habit · MCP read-only"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
