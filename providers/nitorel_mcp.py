@@ -68,6 +68,10 @@ def secret(action, value=None):
 def save(session):
     secret("store",json.dumps(session))
 
+class McpFailure(Exception):
+    pass
+
+
 def rpc(token, method, params=None, notification=False):
     msg = {"jsonrpc":"2.0","method":method,"params":params or {}}
     if not notification:
@@ -79,7 +83,13 @@ def rpc(token, method, params=None, notification=False):
         raise ValueError("MCP request rejected")
     result = r.get("result",{})
     if result.get("isError"):
-        raise ValueError("MCP tool failed")
+        for item in result.get("content", []):
+            msg = item.get("text", "") if isinstance(item, dict) else ""
+            if msg.startswith("Habit upstream HTTP ") and msg[len("Habit upstream HTTP "):] in [str(x) for x in range(400,600)]:
+                raise McpFailure(msg)
+            if msg == "Habit service binding missing.":
+                raise McpFailure(msg)
+        raise McpFailure("MCP tool failed on server")
     return result
 
 def call(token, name, args):
@@ -173,6 +183,9 @@ def main():
         print(json.dumps({"ok":True,"data":data},ensure_ascii=False))
     except urllib.error.HTTPError as e:
         print(json.dumps({"ok":False,"error":"HTTP "+str(e.code),"endpoint":getattr(e,"nitorel_endpoint","unknown"),"method":getattr(e,"nitorel_method","unknown"),"cloudflareChallenge":getattr(e,"nitorel_cf_mitigated",False)}))
+        return 1
+    except McpFailure as e:
+        print(json.dumps({"ok":False,"error":str(e)}))
         return 1
     except Exception:
         print(json.dumps({"ok":False,"error":"MCP operation failed; check Secret Service, network and authorization"}))
