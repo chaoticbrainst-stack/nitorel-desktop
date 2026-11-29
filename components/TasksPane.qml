@@ -7,6 +7,8 @@ import Quickshell.Io
 PanelFrame {
     id: pane
     property var tasks: []
+    property var projects: []
+    function projectFor(id) { return projects.find(p => p.id === id) }
     property string updated: ""
     property bool stale: false
     property string operation: "list"
@@ -44,8 +46,9 @@ PanelFrame {
                 pane.mutationUncertain = false
                 pane.stale = false
                 pane.tasks = response.items
+                pane.projects = response.projects || []
                 pane.updated = new Date().toLocaleTimeString()
-                pane.detail = pane.tasks.length + " open tasks · " + pane.updated
+                pane.detail = pane.tasks.length + " open tasks · " + pane.updated + (response.projectError ? " · " + response.projectError : "")
             } catch (e) {
                 pane.stale = true
                 if (pane.operation !== "list") pane.mutationUncertain = true
@@ -57,7 +60,7 @@ PanelFrame {
         validationError = ""
         selectedTask = task
         titleInput.text = task ? task.title : ""
-        projectInput.text = task ? task.projectId : ""
+        projectInput.currentIndex = task ? projects.findIndex(p => p.id === task.projectId) : -1
         dueInput.text = ""
         priorityInput.currentIndex = task ? Math.max(0,[0,1,3,5].indexOf(Number(task.priority))) : 0
         clearDue.checked = false
@@ -83,7 +86,15 @@ PanelFrame {
         ColumnLayout {
             width: parent.width
             TextField { id: titleInput; Layout.fillWidth: true; placeholderText: "Task title"; enabled: !pane.busy }
-            TextField { id: projectInput; Layout.fillWidth: true; placeholderText: "Project ID (blank = Inbox)"; readOnly: !!pane.selectedTask; enabled: !pane.busy }
+            ComboBox {
+                id: projectInput
+                Layout.fillWidth: true
+                model: pane.projects
+                textRole: "name"
+                valueRole: "id"
+                displayText: pane.selectedTask ? (pane.projectFor(pane.selectedTask.projectId)?.name || "Existing project") : currentIndex < 0 ? "Select a project" : currentText
+                enabled: !pane.busy && !pane.selectedTask
+            }
             TextField { id: dueInput; Layout.fillWidth: true; placeholderText: "Due: YYYY-MM-DD HH:mm (local)"; enabled: !pane.busy && !clearDue.checked }
             CheckBox { id: clearDue; text: "Remove existing due date"; visible: !!pane.selectedTask; enabled: !pane.busy }
             ComboBox { id: priorityInput; Layout.fillWidth: true; model: ["None","Low","Medium","High"]; enabled: !pane.busy }
@@ -91,9 +102,9 @@ PanelFrame {
             RowLayout {
                 Button {
                     text: "Save"
-                    enabled: !pane.busy && !pane.stale && !pane.mutationUncertain && titleInput.text.trim().length > 0
+                    enabled: !pane.busy && !pane.stale && !pane.mutationUncertain && titleInput.text.trim().length > 0 && (!!pane.selectedTask || projectInput.currentIndex >= 0)
                     onClicked: {
-                        let p = {title: titleInput.text, projectId: projectInput.text.trim(), priority: [0,1,3,5][priorityInput.currentIndex]}
+                        let p = {title: titleInput.text, projectId: pane.selectedTask ? pane.selectedTask.projectId : projectInput.currentValue, priority: [0,1,3,5][priorityInput.currentIndex]}
                         if (pane.selectedTask) p.id = pane.selectedTask.id
                         if (clearDue.checked) p.due = ""
                         else if (dueInput.text.trim()) {
@@ -135,7 +146,7 @@ PanelFrame {
         RowLayout {
             Layout.fillWidth: true
             TextField { id: filter; Layout.fillWidth: true; placeholderText: "Search tasks" }
-            Button { text: "+"; enabled: !pane.busy && !pane.stale && !pane.mutationUncertain && pane.updated !== ""; onClicked: pane.edit(null) }
+            Button { text: "+"; enabled: !pane.busy && !pane.stale && !pane.mutationUncertain && pane.updated !== "" && pane.projects.length > 0; onClicked: pane.edit(null) }
             Button { text: "Refresh"; enabled: !pane.busy; onClicked: pane.refresh() }
         }
         ListView {
@@ -149,6 +160,7 @@ PanelFrame {
                 spacing: 3
                 Text { width: parent.width; text: modelData.title; color: pane.foreground; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
                 Text { width: parent.width; visible: modelData.due !== ""; text: modelData.due; color: pane.muted; font.pixelSize: 11; textFormat: Text.PlainText }
+                Text { width: parent.width; text: pane.projectFor(modelData.projectId)?.name || ""; color: pane.projectFor(modelData.projectId)?.color || pane.muted; font.pixelSize: 11; textFormat: Text.PlainText }
                 RowLayout {
                     width: parent.width
                     Button { text: "Complete"; enabled: !pane.busy && !pane.stale && !pane.mutationUncertain && !!modelData.id && !!modelData.projectId; onClicked: pane.request("complete",modelData) }
