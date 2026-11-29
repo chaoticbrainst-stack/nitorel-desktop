@@ -10,25 +10,25 @@ MODE="${1:-tests}"
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 run() { printf '\n==> %s\n' "$*"; "$@"; }
 
-for repo in "$CORE_REPO" "$HABIT_REPO" "$DUMP_REPO"; do
-  [[ -d "$repo" ]] || fail "Backend checkout missing: $repo (set NITOREL_*_REPO)"
-done
-
 printf 'Nitorel Desktop acceptance — mode: %s\n' "$MODE"
-printf 'Desktop: %s\nCore:    %s\nHabit:   %s\nDump:    %s\n' "$ROOT" "$CORE_REPO" "$HABIT_REPO" "$DUMP_REPO"
-
-run env PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s "$ROOT/tests" -v
-run bash "$ROOT/tests/smoke_install.sh"
-if command -v quickshell >/dev/null; then
-  run bash "$ROOT/tests/smoke_qml.sh"
-else
-  printf 'BLOCKED: quickshell is not installed in this environment; QML smoke test skipped.\n'
+if [[ "$MODE" == tests ]]; then
+  for repo in "$CORE_REPO" "$HABIT_REPO" "$DUMP_REPO"; do
+    [[ -d "$repo" ]] || fail "Backend checkout missing: $repo (set NITOREL_*_REPO)"
+  done
+  printf 'Desktop: %s\nCore:    %s\nHabit:   %s\nDump:    %s\n' "$ROOT" "$CORE_REPO" "$HABIT_REPO" "$DUMP_REPO"
+  run env PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s "$ROOT/tests" -v
+  run bash "$ROOT/tests/smoke_install.sh"
+  if command -v quickshell >/dev/null; then
+    run bash "$ROOT/tests/smoke_qml.sh"
+  else
+    printf 'BLOCKED: quickshell is not installed in this environment; QML smoke test skipped.\n'
+  fi
+  run npm test --prefix "$CORE_REPO/workers/auth"
+  run npm run check --prefix "$CORE_REPO/workers/auth"
+  run npm test --prefix "$CORE_REPO/workers/mcp"
+  run npm test --prefix "$HABIT_REPO" -- src/server/habit-sync.test.ts src/server/profile-check-in.test.ts
+  run npm test --prefix "$DUMP_REPO" -- src/server/dump-capture.test.ts
 fi
-run npm test --prefix "$CORE_REPO/workers/auth"
-run npm run check --prefix "$CORE_REPO/workers/auth"
-run npm test --prefix "$CORE_REPO/workers/mcp"
-run npm test --prefix "$HABIT_REPO" -- --run src/server/habit-sync.test.ts src/server/profile-check-in.test.ts
-run npm test --prefix "$DUMP_REPO" -- --run src/server/dump-capture.test.ts
 
 if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null; then
   if timeout 5 hyprctl -j monitors >/dev/null; then
@@ -47,7 +47,7 @@ if command -v hermes >/dev/null; then
   gateway="$(timeout 8 hermes gateway status 2>&1 || true)"
   if grep -q 'User gateway service is stopped' <<<"$gateway"; then
     printf 'BLOCKED: Hermes user gateway is stopped; service control is not attempted.\n'
-  elif grep -q 'User gateway service is running' <<<"$gateway"; then
+  elif grep -q 'User gateway service is running' <<<"$gateway" || systemctl --user is-active --quiet hermes-gateway.service; then
     printf 'Hermes user gateway: running.\n'
   else
     printf 'BLOCKED: Hermes user gateway status is unavailable from this process session.\n'
@@ -66,10 +66,32 @@ else
 fi
 
 if [[ "$MODE" == "live-read" || "$MODE" == "live-write" ]]; then
-  TODAY="$(date +%F)"
-  printf '\n==> Live read: authorized Habit and Dump endpoints (tokens remain in Secret Service)\n'
-  printf '{"date":"%s"}\n' "$TODAY" | python "$ROOT/providers/nitorel_mcp.py" habits
-  printf '{}\n' | python "$ROOT/providers/nitorel_mcp.py" dump-list
+  printf '\n==> Live read: authorized Habit and Dump endpoints\n'
+  python - "$ROOT" <<'PY'
+import datetime, json, subprocess, sys
+
+root = sys.argv[1]
+operations = (
+    ("Habit", "habits", {"date": datetime.date.today().isoformat()}),
+    ("Dump", "dump-list", {}),
+)
+failed = False
+for label, name, payload in operations:
+    process = subprocess.run(
+        [sys.executable, f"{root}/providers/nitorel_mcp.py", name],
+        input=json.dumps(payload), text=True, capture_output=True,
+    )
+    try:
+        result = json.loads(process.stdout)
+    except ValueError:
+        result = {}
+    if process.returncode or not result.get("ok"):
+        print(f"FAIL: {label} live read. {result.get('error', 'Provider did not return a response.')}")
+        failed = True
+    else:
+        print(f"PASS: {label} live read.")
+sys.exit(int(failed))
+PY
 fi
 
 if [[ "$MODE" == "live-write" ]]; then
@@ -100,14 +122,14 @@ verified = op("habits", {"date": today})
 final = next(h for h in verified["habits"] if h["id"] == candidate["id"])
 if final["progress"] != old:
     raise SystemExit("Habit state did not return to its original progress.")
-print(f"PASS: Habit completion and undo restored progress for {candidate['id']}.")
+print("PASS: Habit completion and undo restored progress.")
 note_id = "accept-dump-" + uuid.uuid4().hex
 note = f"Nitorel Desktop production acceptance {uuid.uuid4()}"
 receipt = op("dump-capture", {"text": note, "tags": ["acceptance"], "operationId": note_id})
 inbox = op("dump-list", {})
 if not any(item.get("id") == receipt.get("id") for item in inbox.get("items", [])):
     raise SystemExit("Dump capture receipt was not visible in the live inbox.")
-print(f"PASS: Dump capture is visible in inbox (id {receipt['id']}). This acceptance note is intentionally retained.")
+print("PASS: Dump capture is visible in inbox. This acceptance note is intentionally retained.")
 PY
 fi
 

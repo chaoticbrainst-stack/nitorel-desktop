@@ -2,6 +2,7 @@
 # Run from the normal Omarchy user session to install and accept the current
 # Nitorel Desktop build. Live writes remain an explicit, separate opt-in.
 set -euo pipefail
+umask 077
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKUP=""
@@ -57,25 +58,31 @@ if [[ -z "$workspace" && -f "$workspace_file" ]]; then read -r workspace < "$wor
 workspace="${workspace:-9}"
 run bash "$ROOT/scripts/workspace.sh" --wait "$workspace"
 
-# Provider reads use credentials in Secret Service. An unavailable/unlinked
-# provider is reported as unverified by the existing adapter and never faked.
-run bash "$ROOT/scripts/production-acceptance.sh" live-read
-
 printf '\nUNVERIFIED unless separately connected and checked in the live app: TickTick, Todoist, Google Calendar, iCloud Calendar, Obsidian, Daily Note, onboarding, settings, and Command Palette.\n' | tee -a "$LOG"
 
 if command -v grim >/dev/null; then
-  screenshot="${XDG_STATE_HOME:-$HOME/.local/state}/nitorel-desktop/acceptance-$(date +%Y%m%d-%H%M%S).png"
-  mkdir -p -- "$(dirname -- "$screenshot")"
-  run grim "$screenshot"
-  printf 'Screenshot: %s\n' "$screenshot" | tee -a "$LOG"
+  output="$(hyprctl -j monitors | jq -r --argjson ws "$workspace" '.[] | select(.activeWorkspace.id == $ws) | .name')"
+  if [[ -n "$output" ]]; then
+    screenshot="${XDG_STATE_HOME:-$HOME/.local/state}/nitorel-desktop/acceptance-$(date +%Y%m%d-%H%M%S).png"
+    mkdir -p -- "$(dirname -- "$screenshot")"
+    run grim -o "$output" "$screenshot"
+    printf 'Screenshot: %s\n' "$screenshot" | tee -a "$LOG"
+  else
+    printf 'UNVERIFIED: The Nitorel workspace is not visible; screenshot skipped.\n' | tee -a "$LOG"
+  fi
 else
   printf 'UNVERIFIED: grim is not installed; desktop screenshot was not captured.\n' | tee -a "$LOG"
 fi
 
+# Capture desktop evidence before checking the independent live services.
+run bash "$ROOT/scripts/production-acceptance.sh" live-read
+
 if [[ -t 0 ]]; then
   printf '\nLive writes create an audit event and retain one acceptance note in Dump inbox.\n'
-  read -r -p 'Run the explicit Habit completion/undo and Dump capture checks? Type LIVE-WRITE: ' answer
-  if [[ "$answer" == LIVE-WRITE ]]; then run bash "$ROOT/scripts/production-acceptance.sh" live-write; fi
+  read -r -p 'Run the explicit Habit completion/undo and Dump capture checks? Type LIVE-WRITE: ' answer || answer=""
+  if [[ "$answer" == LIVE-WRITE ]]; then
+    run bash "$ROOT/scripts/production-acceptance.sh" live-write <<<"$answer"
+  fi
 else
   printf 'UNVERIFIED: interactive confirmation is unavailable; live writes were not run.\n' | tee -a "$LOG"
 fi
