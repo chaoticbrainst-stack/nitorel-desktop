@@ -16,12 +16,12 @@ Rectangle {
     color: surface
     border.color: outline
     radius: 7
-    ColumnLayout {
+    data: [ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
         spacing: 8
         Text { text: frame.caption; color: frame.foreground; font.pixelSize: 15; font.bold: true; textFormat: Text.PlainText }
         Text { visible: text.length > 0; text: frame.busy ? "Loading…" : frame.detail; color: frame.muted; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
         Item { id: contentItem; Layout.fillWidth: true; Layout.fillHeight: true; clip: true }
-    }
+    }]
 }
