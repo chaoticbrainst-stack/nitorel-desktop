@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
@@ -16,6 +17,9 @@ PanelFrame {
     property var approval: null
     property bool streaming: false
     property bool connected: false
+    property bool notConfigured: false
+    needsSetup: notConfigured && !connected
+    setupPage: 4
     property bool active: false
     property bool initialized: false
     onActiveChanged: if (active && !initialized) {
@@ -67,7 +71,8 @@ PanelFrame {
         adapter: "hermes.py"
         onFinished: (operation, result) => {
             if (!result.ok) {
-                pane.detail = result.error;
+                pane.notConfigured = operation === "list" && result.error === "Connect the Hermes gateway in Settings";
+                pane.detail = pane.strings.t(result.error);
                 if (operation === "list")
                     pane.connected = false;
                 pane.loadingNew = false;
@@ -76,7 +81,7 @@ PanelFrame {
             if (operation === "list") {
                 pane.sessions = result.sessions;
                 pane.connected = true;
-                pane.detail = qsTr("Hermes gateway connected");
+                pane.detail = strings.t("Hermes gateway connected");
             } else if (operation === "new") {
                 pane.sessions = [result.session].concat(pane.sessions);
                 pane.sessionId = result.session.id;
@@ -96,7 +101,7 @@ PanelFrame {
         id: stopClient
         adapter: "hermes.py"
         onFinished: (operation, result) => {
-            pane.toolStatus = result.ok ? (operation === "stop" ? qsTr("Stop requested") : qsTr("Approval sent")) : result.error;
+            pane.toolStatus = result.ok ? (operation === "stop" ? strings.t("Stop requested") : strings.t("Approval sent")) : result.error;
             if (result.ok && operation === "approval") {
                 pane.approval = null;
                 review.close();
@@ -116,21 +121,21 @@ PanelFrame {
                     else if (data.event === "assistant.completed")
                         pane.streamText = data.content || pane.streamText;
                     else if (data.event === "tool.started")
-                        pane.toolStatus = qsTr("Running %1").arg(data.tool_name);
+                        pane.toolStatus = strings.t("Running %1").arg(data.tool_name);
                     else if (data.event === "tool.completed")
-                        pane.toolStatus = qsTr("Finished %1").arg(data.tool_name);
+                        pane.toolStatus = strings.t("Finished %1").arg(data.tool_name);
                     else if (data.event === "tool.failed")
-                        pane.toolStatus = qsTr("Tool failed · %1").arg(data.tool_name);
+                        pane.toolStatus = strings.t("Tool failed · %1").arg(data.tool_name);
                     else if (data.event === "approval.request") {
                         pane.approval = data;
                         pane.runId = data.run_id || pane.runId;
-                        pane.toolStatus = qsTr("Hermes is waiting for an approval");
+                        pane.toolStatus = strings.t("Hermes is waiting for an approval");
                     } else if (data.event?.startsWith("run."))
                         pane.terminalStatus = data.event;
                     else if (data.ok === false)
-                        pane.detail = data.error;
+                        pane.detail = pane.strings.t(data.error);
                 } catch (error) {
-                    pane.detail = qsTr("Hermes sent an unreadable event");
+                    pane.detail = strings.t("Hermes sent an unreadable event");
                 }
             }
         }
@@ -149,12 +154,12 @@ PanelFrame {
             if (code === 0 && pane.terminalStatus === "run.completed") {
                 if (composer.text === pane.submitted)
                     composer.clear();
-                pane.detail = qsTr("Response received");
+                pane.detail = strings.t("Response received");
                 Qt.callLater(pane.history);
             } else if (pane.terminalStatus === "run.cancelled") {
-                pane.detail = qsTr("Hermes stopped the response");
+                pane.detail = strings.t("Hermes stopped the response");
             } else if (pane.terminalStatus === "run.failed") {
-                pane.detail = qsTr("Hermes could not complete the turn");
+                pane.detail = strings.t("Hermes could not complete the turn");
             }
         }
     }
@@ -170,7 +175,7 @@ PanelFrame {
                 model: pane.sessions
                 textRole: "title"
                 valueRole: "id"
-                displayText: pane.sessionId ? (pane.sessions.find(item => item.id === pane.sessionId)?.title || qsTr("Current chat")) : qsTr("Select chat")
+                displayText: pane.sessionId ? (pane.sessions.find(item => item.id === pane.sessionId)?.title || strings.t("Current chat")) : strings.t("Select chat")
                 enabled: !pane.busy && pane.sessions.length > 0
                 onActivated: {
                     pane.sessionId = currentValue;
@@ -180,7 +185,7 @@ PanelFrame {
                 }
             }
             WorkspaceButton {
-                text: qsTr("New chat")
+                text: strings.t("New chat")
                 enabled: pane.connected && !pane.busy
                 onClicked: client.request("new", {})
             }
@@ -188,9 +193,9 @@ PanelFrame {
                 subtle: true
                 text: "↻"
                 font.pixelSize: 14
-                Accessible.name: qsTr("Refresh chats")
+                Accessible.name: strings.t("Refresh chats")
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("Refresh")
+                ToolTip.text: strings.t("Refresh")
                 enabled: !pane.busy
                 onClicked: pane.refresh()
             }
@@ -261,21 +266,23 @@ PanelFrame {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: pane.streaming && pane.streamText.length === 0
                     y: 10
-                    text: qsTr("Hermes is typing…")
+                    text: strings.t("Hermes is typing…")
                     color: pane.muted
                     font.pixelSize: 11
                     font.italic: true
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 24
                 visible: pane.messages.length === 0 && !pane.streaming
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: pane.connected ? qsTr("Select a chat or send a message to start one.") : qsTr("Connect the Hermes gateway in Settings.")
+                text: pane.connected ? strings.t("Select a chat or send a message to start one.") : strings.t("Connect the Hermes gateway in Settings.")
                 color: pane.muted
                 font.pixelSize: 12
             }
@@ -297,13 +304,13 @@ PanelFrame {
                 Layout.preferredHeight: composer.activeFocus || composer.text.length > 0 ? 72 : 34
                 Behavior on Layout.preferredHeight {
                     NumberAnimation {
-                        duration: 120
+                        duration: Commons.Style.duration(120)
                         easing.type: Easing.OutCubic
                     }
                 }
                 WorkspaceEditor {
                     id: composer
-                    placeholderText: pane.connected ? qsTr("Message Hermes  ·  Ctrl+Enter sends") : qsTr("Connect Hermes in Settings")
+                    placeholderText: pane.connected ? strings.t("Message Hermes  ·  Ctrl+Enter sends") : strings.t("Connect Hermes in Settings")
                     textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
                     font.pixelSize: 12
@@ -320,14 +327,14 @@ PanelFrame {
                 spacing: 4
                 WorkspaceButton {
                     Layout.fillWidth: true
-                    text: qsTr("Review")
+                    text: strings.t("Review")
                     visible: !!pane.approval
                     onClicked: review.open()
                 }
                 WorkspaceButton {
                     Layout.fillWidth: true
                     danger: true
-                    text: qsTr("Stop")
+                    text: strings.t("Stop")
                     visible: pane.streaming && pane.runId !== ""
                     enabled: !stopClient.busy
                     onClicked: stopClient.request("stop", {
@@ -337,7 +344,7 @@ PanelFrame {
                 WorkspaceButton {
                     Layout.fillWidth: true
                     primary: true
-                    text: qsTr("Send")
+                    text: strings.t("Send")
                     implicitHeight: 34
                     enabled: pane.connected && !pane.busy && composer.text.trim().length > 0
                     onClicked: pane.submit()
@@ -351,12 +358,12 @@ PanelFrame {
         anchors.centerIn: parent
         width: Math.min(parent.width - 24, 560)
         modal: true
-        title: qsTr("Review Hermes approval")
+        title: strings.t("Review Hermes approval")
         ColumnLayout {
             width: parent.width
             Label {
                 Layout.fillWidth: true
-                text: pane.approval?.description || pane.approval?.command || qsTr("Review this request in Hermes.")
+                text: pane.approval?.description || pane.approval?.command || strings.t("Review this request in Hermes.")
                 wrapMode: Text.WordWrap
                 textFormat: Text.PlainText
             }
@@ -365,11 +372,11 @@ PanelFrame {
                     model: [
                         {
                             key: "once",
-                            label: qsTr("Allow once")
+                            label: strings.t("Allow once")
                         },
                         {
                             key: "deny",
-                            label: qsTr("Deny")
+                            label: strings.t("Deny")
                         }
                     ]
                     WorkspaceButton {
@@ -385,7 +392,7 @@ PanelFrame {
                     }
                 }
                 WorkspaceButton {
-                    text: qsTr("Close")
+                    text: strings.t("Close")
                     onClicked: review.close()
                 }
             }

@@ -1,15 +1,17 @@
 # Roadmap
 
 - [x] Product scope and first wireframe approved
-- [ ] Interaction design and high-fidelity layout
+- [x] Interaction design and high-fidelity layout
 - [ ] Clickable prototype with synthetic data
 - [ ] Verify Omarchy plugin lifecycle and workspace behavior
 - [ ] Verify provider capability matrix and security boundaries
-- [ ] Implement workspace shell, theme and panel layout
-- [ ] Integrate tasks and planner
-- [ ] Integrate Obsidian, Dump and Habit
-- [ ] Integrate Hermes job management
+- [x] Implement workspace shell, theme and panel layout
+- [x] Integrate tasks and planner
+- [x] Integrate Obsidian, Dump and Habit
+- [x] Integrate Hermes job management
 - [ ] Test install/update/uninstall and real CRUD
+- [x] Localization (English, Turkish), Omarchy motion setting and plain-text safety checks
+- [x] Git-installable plugin with bar button and keybinding command
 - [ ] Release alpha after daily-use testing
 - [ ] Submit to Omarchy plugin directory after checking current requirements
 

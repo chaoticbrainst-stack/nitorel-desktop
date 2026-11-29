@@ -1,9 +1,13 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 
 Dialog {
     id: settings
+    property Commons.Translations strings: Commons.Translations {
+        directory: Qt.resolvedUrl("../i18n")
+    }
     property string taskProvider: ""
     property string accountStatus: ""
     property var moduleList: []
@@ -43,7 +47,7 @@ Dialog {
     standardButtons: Dialog.NoButton
     width: Math.min(parent.width - 28, 710)
     height: Math.min(parent.height - 28, 620)
-    title: firstRun ? qsTr("Set up Nitorel Desktop") : qsTr("Settings")
+    title: firstRun ? strings.t("Set up Nitorel Desktop") : strings.t("Settings")
     onOpened: {
         feedback = "";
         vaultInput.text = vaultPath;
@@ -61,22 +65,22 @@ Dialog {
         adapter: "workspace.py"
         onFinished: (op, result) => {
             if (!result.ok) {
-                settings.feedback = result.error;
+                settings.feedback = settings.strings.t(result.error);
                 return;
             }
             if (op === "get" || op === "set") {
                 workspaceNumber.value = result.workspace;
                 autoStart.checked = result.autostart;
                 if (op === "set")
-                    settings.feedback = qsTr("Workspace preferences saved");
+                    settings.feedback = strings.t("Workspace preferences saved");
             } else if (op === "import") {
                 settings.importedPreferences(result.preferences);
-                settings.feedback = qsTr("Layout imported");
+                settings.feedback = strings.t("Layout imported");
             } else if (op === "export") {
-                settings.feedback = qsTr("Layout exported");
+                settings.feedback = strings.t("Layout exported");
             } else if (op === "diagnose") {
                 const missing = Object.keys(result.tools).filter(name => !result.tools[name]);
-                diagnosis.text = (result.compositor ? qsTr("Hyprland reachable") : qsTr("Hyprland unavailable")) + (missing.length ? "\n" + qsTr("Missing: %1").arg(missing.join(", ")) : "");
+                diagnosis.text = (result.compositor ? strings.t("Hyprland reachable") : strings.t("Hyprland unavailable")) + (missing.length ? "\n" + strings.t("Missing: %1").arg(missing.join(", ")) : "");
             }
         }
     }
@@ -84,7 +88,7 @@ Dialog {
         id: credentials
         property string selectedProvider: ""
         onFinished: (operation, result) => {
-            settings.feedback = result.ok ? (operation === "disconnect" ? qsTr("Disconnected") : qsTr("Connection verified")) : result.error;
+            settings.feedback = result.ok ? (operation === "disconnect" ? strings.t("Disconnected") : strings.t("Connection verified")) : result.error;
             if (!result.ok)
                 return;
             if (adapter === "tasks.py" && operation === "connect")
@@ -102,7 +106,7 @@ Dialog {
             return;
         credentials.adapter = adapter;
         credentials.timeout = op === "connect" && data.provider === "google" ? 210000 : 60000;
-        feedback = qsTr("Working…");
+        feedback = strings.t("Working…");
         credentials.request(op, data, args);
     }
 
@@ -114,10 +118,20 @@ Dialog {
             currentIndex: settings.page
             onCurrentIndexChanged: settings.page = currentIndex
             Repeater {
-                model: [qsTr("Tasks"), qsTr("Calendar"), qsTr("Nitorel"), qsTr("Obsidian"), qsTr("Hermes"), qsTr("Workspace"), qsTr("Appearance"), qsTr("Data")]
+                model: [strings.t("Tasks"), strings.t("Calendar"), strings.t("Nitorel"), strings.t("Obsidian"), strings.t("Hermes"), strings.t("Workspace"), strings.t("Appearance"), strings.t("Data")]
                 TabButton {
+                    id: tab
                     required property string modelData
                     text: modelData
+                    contentItem: Text {
+                        text: tab.text
+                        textFormat: Text.PlainText
+                        font: tab.font
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: tab.checked ? tab.palette.highlight : tab.palette.buttonText
+                    }
                 }
             }
         }
@@ -128,13 +142,14 @@ Dialog {
 
             ColumnLayout {
                 Label {
-                    text: qsTr("Active task provider")
+                    textFormat: Text.PlainText
+                    text: strings.t("Active task provider")
                     font.bold: true
                 }
                 WorkspaceSelect {
                     model: [
                         {
-                            name: qsTr("None"),
+                            name: strings.t("None"),
                             id: ""
                         },
                         {
@@ -152,19 +167,20 @@ Dialog {
                     onActivated: settings.taskProviderSelected(currentValue)
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: qsTr("TickTick uses the configured TickTick CLI on this computer. Todoist uses an API token from Settings → Integrations → Developer.")
+                    text: strings.t("TickTick uses the configured TickTick CLI on this computer. Todoist uses an API token from Settings → Integrations → Developer.")
                     wrapMode: Text.WordWrap
                 }
                 RowLayout {
                     WorkspaceField {
                         id: todoistToken
                         Layout.fillWidth: true
-                        placeholderText: qsTr("Todoist API token")
+                        placeholderText: strings.t("Todoist API token")
                         echoMode: TextInput.Password
                     }
                     WorkspaceButton {
-                        text: qsTr("Connect Todoist")
+                        text: strings.t("Connect Todoist")
                         enabled: !credentials.busy && todoistToken.text.length > 0
                         onClicked: {
                             settings.credentialAction("tasks.py", "connect", {
@@ -174,7 +190,7 @@ Dialog {
                         }
                     }
                     WorkspaceButton {
-                        text: qsTr("Disconnect Todoist")
+                        text: strings.t("Disconnect Todoist")
                         enabled: !credentials.busy
                         onClicked: settings.credentialAction("tasks.py", "disconnect", {}, ["todoist", "disconnect"])
                     }
@@ -186,20 +202,21 @@ Dialog {
 
             ColumnLayout {
                 Label {
-                    text: qsTr("Google Calendar")
+                    textFormat: Text.PlainText
+                    text: strings.t("Google Calendar")
                     font.bold: true
                 }
                 WorkspaceEditor {
                     id: googleClient
                     Layout.fillWidth: true
                     Layout.preferredHeight: 72
-                    placeholderText: qsTr("Paste Google OAuth Desktop client JSON")
+                    placeholderText: strings.t("Paste Google OAuth Desktop client JSON")
                     textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
                 }
                 RowLayout {
                     WorkspaceButton {
-                        text: qsTr("Connect Google")
+                        text: strings.t("Connect Google")
                         enabled: !credentials.busy && googleClient.text.length > 0
                         onClicked: {
                             try {
@@ -210,12 +227,12 @@ Dialog {
                                 });
                                 googleClient.clear();
                             } catch (error) {
-                                settings.feedback = qsTr("The OAuth client JSON is invalid");
+                                settings.feedback = strings.t("The OAuth client JSON is invalid");
                             }
                         }
                     }
                     WorkspaceButton {
-                        text: qsTr("Disconnect Google")
+                        text: strings.t("Disconnect Google")
                         enabled: !credentials.busy
                         onClicked: settings.credentialAction("calendar_provider.py", "disconnect", {
                             provider: "google"
@@ -223,25 +240,26 @@ Dialog {
                     }
                 }
                 Label {
-                    text: qsTr("Apple iCloud Calendar")
+                    textFormat: Text.PlainText
+                    text: strings.t("Apple iCloud Calendar")
                     font.bold: true
                 }
                 RowLayout {
                     WorkspaceField {
                         id: appleUser
                         Layout.fillWidth: true
-                        placeholderText: qsTr("Apple Account email")
+                        placeholderText: strings.t("Apple Account email")
                     }
                     WorkspaceField {
                         id: applePassword
                         Layout.fillWidth: true
-                        placeholderText: qsTr("App-specific password")
+                        placeholderText: strings.t("App-specific password")
                         echoMode: TextInput.Password
                     }
                 }
                 RowLayout {
                     WorkspaceButton {
-                        text: qsTr("Connect iCloud")
+                        text: strings.t("Connect iCloud")
                         enabled: !credentials.busy && appleUser.text.length > 0 && applePassword.text.length > 0
                         onClicked: {
                             settings.credentialAction("calendar_provider.py", "connect", {
@@ -253,7 +271,7 @@ Dialog {
                         }
                     }
                     WorkspaceButton {
-                        text: qsTr("Disconnect iCloud")
+                        text: strings.t("Disconnect iCloud")
                         enabled: !credentials.busy
                         onClicked: settings.credentialAction("calendar_provider.py", "disconnect", {
                             provider: "icloud"
@@ -267,7 +285,8 @@ Dialog {
 
             ColumnLayout {
                 Label {
-                    text: qsTr("Nitorel account")
+                    textFormat: Text.PlainText
+                    text: strings.t("Nitorel account")
                     font.bold: true
                 }
                 Label {
@@ -276,21 +295,21 @@ Dialog {
                 }
                 WorkspaceButton {
                     visible: settings.nitorelCapabilities.habitWriteOffered === true && !settings.nitorelCapabilities.habitWrite
-                    text: qsTr("Authorize Habit changes")
+                    text: strings.t("Authorize Habit changes")
                     onClicked: settings.nitorelAuthorize("habit")
                 }
                 WorkspaceButton {
                     visible: settings.nitorelCapabilities.dumpWriteOffered === true && !settings.nitorelCapabilities.dumpWrite
-                    text: qsTr("Authorize Dump capture")
+                    text: strings.t("Authorize Dump capture")
                     onClicked: settings.nitorelAuthorize("dump")
                 }
                 RowLayout {
                     WorkspaceButton {
-                        text: qsTr("Connect Nitorel")
+                        text: strings.t("Connect Nitorel")
                         onClicked: settings.nitorelConnect()
                     }
                     WorkspaceButton {
-                        text: qsTr("Disconnect")
+                        text: strings.t("Disconnect")
                         onClicked: settings.nitorelDisconnect()
                     }
                 }
@@ -301,18 +320,19 @@ Dialog {
 
             ColumnLayout {
                 Label {
-                    text: qsTr("Obsidian vault")
+                    textFormat: Text.PlainText
+                    text: strings.t("Obsidian vault")
                     font.bold: true
                 }
                 WorkspaceField {
                     id: vaultInput
                     Layout.fillWidth: true
-                    placeholderText: qsTr("Absolute vault folder")
+                    placeholderText: strings.t("Absolute vault folder")
                 }
                 WorkspaceField {
                     id: dailyFolderInput
                     Layout.fillWidth: true
-                    placeholderText: qsTr("Daily note folder, relative to the vault")
+                    placeholderText: strings.t("Daily note folder, relative to the vault")
                 }
                 WorkspaceField {
                     id: dailyFormatInput
@@ -320,10 +340,11 @@ Dialog {
                     placeholderText: "yyyy-MM-dd"
                 }
                 Label {
-                    text: qsTr("Date tokens: yyyy, MM, dd. Use filename characters and spaces.")
+                    textFormat: Text.PlainText
+                    text: strings.t("Date tokens: yyyy, MM, dd. Use filename characters and spaces.")
                 }
                 WorkspaceButton {
-                    text: qsTr("Save vault settings")
+                    text: strings.t("Save vault settings")
                     enabled: vaultInput.text.trim().length > 0
                     onClicked: settings.vaultConfigure(vaultInput.text, dailyFolderInput.text, dailyFormatInput.text)
                 }
@@ -334,12 +355,14 @@ Dialog {
 
             ColumnLayout {
                 Label {
-                    text: qsTr("Local Hermes gateway")
+                    textFormat: Text.PlainText
+                    text: strings.t("Local Hermes gateway")
                     font.bold: true
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: qsTr("Use the API port and key from your existing Hermes gateway. The key is stored in the Linux keyring.")
+                    text: strings.t("Use the API port and key from your existing Hermes gateway. The key is stored in the Linux keyring.")
                     wrapMode: Text.WordWrap
                 }
                 RowLayout {
@@ -355,13 +378,13 @@ Dialog {
                     WorkspaceField {
                         id: hermesKey
                         Layout.fillWidth: true
-                        placeholderText: qsTr("Hermes gateway API key")
+                        placeholderText: strings.t("Hermes gateway API key")
                         echoMode: TextInput.Password
                     }
                 }
                 RowLayout {
                     WorkspaceButton {
-                        text: qsTr("Connect Hermes")
+                        text: strings.t("Connect Hermes")
                         enabled: !credentials.busy && hermesPort.acceptableInput && hermesKey.text.length > 0
                         onClicked: {
                             settings.credentialAction("hermes.py", "connect", {
@@ -372,7 +395,7 @@ Dialog {
                         }
                     }
                     WorkspaceButton {
-                        text: qsTr("Disconnect")
+                        text: strings.t("Disconnect")
                         enabled: !credentials.busy
                         onClicked: settings.credentialAction("hermes.py", "disconnect", {})
                     }
@@ -385,7 +408,8 @@ Dialog {
             ColumnLayout {
                 RowLayout {
                     Label {
-                        text: qsTr("Workspace")
+                        textFormat: Text.PlainText
+                        text: strings.t("Workspace")
                     }
                     SpinBox {
                         id: workspaceNumber
@@ -396,10 +420,10 @@ Dialog {
                     }
                     CheckBox {
                         id: autoStart
-                        text: qsTr("Start at login")
+                        text: strings.t("Start at login")
                     }
                     WorkspaceButton {
-                        text: qsTr("Save workspace")
+                        text: strings.t("Save workspace")
                         enabled: !platform.busy
                         onClicked: platform.request("set", {
                             workspace: workspaceNumber.value,
@@ -408,7 +432,22 @@ Dialog {
                     }
                 }
                 Label {
-                    text: qsTr("Layout")
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    text: strings.t("Open Nitorel Desktop from the bar button, or bind this command to a key in your Hyprland bindings:")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                WorkspaceField {
+                    Layout.fillWidth: true
+                    readOnly: true
+                    font.family: "monospace"
+                    text: "bash " + decodeURIComponent(Qt.resolvedUrl("../scripts/workspace.sh").toString().replace(/^file:\/\//, "")) + " --focus"
+                    onActiveFocusChanged: if (activeFocus) selectAll()
+                }
+                Label {
+                    textFormat: Text.PlainText
+                    text: strings.t("Layout")
                     font.bold: true
                 }
                 Repeater {
@@ -417,32 +456,42 @@ Dialog {
                         required property var modelData
                         Layout.fillWidth: true
                         CheckBox {
+                            id: moduleToggle
                             Layout.fillWidth: true
+                            contentItem: Text {
+                                leftPadding: moduleToggle.indicator.width + moduleToggle.spacing
+                                text: moduleToggle.text
+                                textFormat: Text.PlainText
+                                font: moduleToggle.font
+                                verticalAlignment: Text.AlignVCenter
+                                color: moduleToggle.palette.windowText
+                            }
                             text: modelData.caption
                             checked: settings.panelVisible ? settings.panelVisible(modelData.panelKey) : true
                             onToggled: settings.togglePanel(modelData.panelKey, checked)
                         }
                         WorkspaceButton {
                             text: "↑"
-                            Accessible.name: qsTr("Move up")
+                            Accessible.name: strings.t("Move up")
                             onClicked: settings.movePanel(modelData.panelKey, -1)
                         }
                         WorkspaceButton {
                             text: "↓"
-                            Accessible.name: qsTr("Move down")
+                            Accessible.name: strings.t("Move down")
                             onClicked: settings.movePanel(modelData.panelKey, 1)
                         }
                         SpinBox {
                             from: 1
                             to: 6
                             value: settings.panelWeights[modelData.panelKey] || (modelData.panelKey === "calendar" ? 3 : 1)
-                            Accessible.name: qsTr("Panel height")
+                            Accessible.name: strings.t("Panel height")
                             onValueModified: settings.changeWeight(modelData.panelKey, value)
                         }
                     }
                 }
                 Label {
-                    text: qsTr("Command palette shortcut")
+                    textFormat: Text.PlainText
+                    text: strings.t("Command palette shortcut")
                     font.bold: true
                 }
                 RowLayout {
@@ -452,7 +501,7 @@ Dialog {
                         placeholderText: "Ctrl+K"
                     }
                     WorkspaceButton {
-                        text: qsTr("Apply")
+                        text: strings.t("Apply")
                         enabled: shortcut.text.trim().length > 0
                         onClicked: settings.shortcutChangedByUser(shortcut.text.trim())
                     }
@@ -463,7 +512,8 @@ Dialog {
             }
             ColumnLayout {
                 Label {
-                    text: qsTr("Theme")
+                    textFormat: Text.PlainText
+                    text: strings.t("Theme")
                     font.bold: true
                 }
                 WorkspaceSelect {
@@ -471,15 +521,15 @@ Dialog {
                     model: [
                         {
                             id: "system",
-                            name: qsTr("Follow Omarchy")
+                            name: strings.t("Follow Omarchy")
                         },
                         {
                             id: "light",
-                            name: qsTr("Light")
+                            name: strings.t("Light")
                         },
                         {
                             id: "dark",
-                            name: qsTr("Dark")
+                            name: strings.t("Dark")
                         }
                     ]
                     textRole: "name"
@@ -489,13 +539,14 @@ Dialog {
                 }
                 CheckBox {
                     id: compactSwitch
-                    text: qsTr("Compact spacing")
+                    text: strings.t("Compact spacing")
                     checked: settings.preferences.compact === true
                     onToggled: settings.appearanceChanged(themeSelection.currentValue, checked, headerSize.value)
                 }
                 RowLayout {
                     Label {
-                        text: qsTr("Panel heading size")
+                        textFormat: Text.PlainText
+                        text: strings.t("Panel heading size")
                     }
                     SpinBox {
                         id: headerSize
@@ -511,22 +562,24 @@ Dialog {
             }
             ColumnLayout {
                 Label {
-                    text: qsTr("Layout backup")
+                    textFormat: Text.PlainText
+                    text: strings.t("Layout backup")
                     font.bold: true
                 }
                 Label {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: qsTr("Back up layout and appearance preferences. Account credentials and data stay on this computer or with their providers.")
+                    text: strings.t("Back up layout and appearance preferences. Account credentials and data stay on this computer or with their providers.")
                     wrapMode: Text.WordWrap
                 }
                 WorkspaceField {
                     id: layoutPath
                     Layout.fillWidth: true
-                    placeholderText: qsTr("Absolute path to a layout JSON file")
+                    placeholderText: strings.t("Absolute path to a layout JSON file")
                 }
                 RowLayout {
                     WorkspaceButton {
-                        text: qsTr("Export")
+                        text: strings.t("Export")
                         enabled: layoutPath.text.length > 0 && !platform.busy
                         onClicked: platform.request("export", {
                             path: layoutPath.text.trim(),
@@ -534,7 +587,7 @@ Dialog {
                         })
                     }
                     WorkspaceButton {
-                        text: qsTr("Import")
+                        text: strings.t("Import")
                         enabled: layoutPath.text.length > 0 && !platform.busy
                         onClicked: platform.request("import", {
                             path: layoutPath.text.trim()
@@ -542,11 +595,12 @@ Dialog {
                     }
                 }
                 Label {
-                    text: qsTr("Diagnostics")
+                    textFormat: Text.PlainText
+                    text: strings.t("Diagnostics")
                     font.bold: true
                 }
                 WorkspaceButton {
-                    text: qsTr("Check local environment")
+                    text: strings.t("Check local environment")
                     enabled: !platform.busy
                     onClicked: platform.request("diagnose", {})
                 }
@@ -575,11 +629,11 @@ Dialog {
             }
             WorkspaceButton {
                 visible: settings.firstRun && settings.page < tabs.count - 1
-                text: qsTr("Next")
+                text: strings.t("Next")
                 onClicked: settings.page++
             }
             WorkspaceButton {
-                text: settings.firstRun ? qsTr("Finish setup") : qsTr("Done")
+                text: settings.firstRun ? strings.t("Finish setup") : strings.t("Done")
                 onClicked: settings.close()
             }
         }

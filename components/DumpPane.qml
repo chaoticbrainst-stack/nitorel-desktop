@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtCore
@@ -6,6 +7,8 @@ import QtCore
 PanelFrame {
     id: pane
     required property var account
+    needsSetup: !account.connected && !account.busy && !canRead
+    setupPage: 2
     property bool active: false
     // "" is the Inbox (notes without a [[list]] link); other values are server list names.
     property string selectedList: memory.selectedList
@@ -33,7 +36,7 @@ PanelFrame {
     readonly property bool canRead: account.connected ? account.capabilities.dumpRead === true : !accountResolved && memory.readable
     readonly property bool canWrite: account.connected && account.capabilities.dumpWrite === true
     readonly property var scopes: [""].concat(lists)
-    readonly property string scopeName: selectedList === "" ? qsTr("Inbox") : selectedList
+    readonly property string scopeName: selectedList === "" ? strings.t("Inbox") : selectedList
     readonly property var tagSuggestions: {
         const parts = tagsInput.text.split(",");
         const typed = (parts[parts.length - 1] || "").trim().replace(/^#/, "").toLocaleLowerCase();
@@ -62,11 +65,11 @@ PanelFrame {
     Binding {
         target: pane
         property: "detail"
-        value: !pane.canRead && !pane.canWrite ? (!pane.account.connected ? qsTr("Connect Nitorel in Settings") : qsTr("Dump is unavailable on the connected Nitorel service"))
+        value: !pane.canRead && !pane.canWrite ? (!pane.account.connected ? strings.t("Connect Nitorel in Settings") : strings.t("Dump is unavailable on the connected Nitorel service"))
             : pane.message !== "" ? pane.message
-            : !pane.canRead ? qsTr("Authorize Dump read access in Settings to browse notes")
-            : pane.loaded ? (pane.noteCount === 1 ? qsTr("%1 · 1 note").arg(pane.scopeName) : qsTr("%1 · %2 notes").arg(pane.scopeName).arg(pane.noteCount))
-            : qsTr("Loading %1").arg(pane.scopeName)
+            : !pane.canRead ? strings.t("Authorize Dump read access in Settings to browse notes")
+            : pane.loaded ? pane.strings.tn("%1 · %2 notes", pane.noteCount).arg(pane.scopeName).arg(Commons.I18n.formatNumber(pane.noteCount))
+            : strings.t("Loading %1").arg(pane.scopeName)
     }
 
     function same(a, b) {
@@ -147,14 +150,14 @@ PanelFrame {
             return "";
         const minutes = Math.max(0, Math.floor((Date.now() - createdAt) / 60000));
         if (minutes < 1)
-            return qsTr("now");
+            return strings.t("now");
         if (minutes < 60)
-            return qsTr("%1m").arg(minutes);
+            return strings.t("%1m").arg(minutes);
         if (minutes < 1440)
-            return qsTr("%1h").arg(Math.floor(minutes / 60));
+            return strings.t("%1h").arg(Math.floor(minutes / 60));
         if (minutes < 10080)
-            return qsTr("%1d").arg(Math.floor(minutes / 1440));
-        return Qt.formatDate(new Date(createdAt), "d MMM");
+            return strings.t("%1d").arg(Math.floor(minutes / 1440));
+        return formatDate(new Date(createdAt), "d MMM");
     }
     function handleShortcut(event) {
         if ((event.modifiers & Qt.AltModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
@@ -222,7 +225,7 @@ PanelFrame {
                 } else
                     pane.readQueued = true; // A response for a list the user already left.
             } else
-                pane.message = result.error;
+                pane.message = pane.strings.t(result.error);
             if (pane.readQueued)
                 Qt.callLater(pane.refresh);
         }
@@ -232,7 +235,7 @@ PanelFrame {
         adapter: "nitorel_mcp.py"
         onFinished: (operation, result) => {
             if (!result.ok) {
-                pane.message = result.error;
+                pane.message = pane.strings.t(result.error);
                 return;
             }
             const saved = result.data.list || "";
@@ -260,7 +263,7 @@ PanelFrame {
                 pane.show(saved);
             else
                 pane.selectList(saved);
-            pane.message = qsTr("Saved to %1").arg(saved || qsTr("Inbox"));
+            pane.message = strings.t("Saved to %1").arg(saved || strings.t("Inbox"));
             savedNotice.notice = pane.message;
             savedNotice.restart();
             pane.refresh();
@@ -307,8 +310,8 @@ PanelFrame {
                             font.pixelSize: 11
                             font.bold: current
                             primary: current
-                            text: (index === 0 ? qsTr("Inbox") : modelData) + (cached && cached.count > 0 ? "  " + cached.count : "")
-                            Accessible.name: index === 0 ? qsTr("Show Inbox") : qsTr("Show list %1").arg(modelData)
+                            text: (index === 0 ? strings.t("Inbox") : modelData) + (cached && cached.count > 0 ? "  " + cached.count : "")
+                            Accessible.name: index === 0 ? strings.t("Show Inbox") : strings.t("Show list %1").arg(modelData)
                             ToolTip.visible: hovered && index < 9
                             ToolTip.delay: 600
                             ToolTip.text: "Alt+" + (index + 1)
@@ -324,9 +327,9 @@ PanelFrame {
                 text: "↻"
                 font.pixelSize: 13
                 enabled: !pane.reading
-                Accessible.name: qsTr("Refresh %1").arg(pane.scopeName)
+                Accessible.name: strings.t("Refresh %1").arg(pane.scopeName)
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("Refresh")
+                ToolTip.text: strings.t("Refresh")
                 onClicked: pane.refresh()
             }
         }
@@ -413,7 +416,7 @@ PanelFrame {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 textFormat: Text.PlainText
-                text: pane.selectedList === "" ? qsTr("✓  Inbox is clear") : qsTr("No open notes in %1").arg(pane.selectedList)
+                text: pane.selectedList === "" ? strings.t("✓  Inbox is clear") : strings.t("No open notes in %1").arg(pane.selectedList)
                 color: pane.muted
                 font.pixelSize: 11
             }
@@ -421,7 +424,7 @@ PanelFrame {
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: pane.loaded && pane.noteCount > pane.notes.length && noteList.atYEnd
-                text: qsTr("Showing %1 of %2").arg(pane.notes.length).arg(pane.noteCount)
+                text: strings.t("Showing %1 of %2").arg(pane.notes.length).arg(pane.noteCount)
                 textFormat: Text.PlainText
                 color: pane.muted
                 font.pixelSize: 10
@@ -442,13 +445,13 @@ PanelFrame {
             Layout.preferredHeight: !open ? 34 : pane.expanded ? 140 : 72
             Behavior on Layout.preferredHeight {
                 NumberAnimation {
-                    duration: 120
+                    duration: Commons.Style.duration(120)
                     easing.type: Easing.OutCubic
                 }
             }
             WorkspaceEditor {
                 id: editor
-                placeholderText: qsTr("Capture to %1…  Ctrl+Enter saves").arg(targetInput.displayText)
+                placeholderText: strings.t("Capture to %1…  Ctrl+Enter saves").arg(targetInput.displayText)
                 wrapMode: TextEdit.Wrap
                 font.pixelSize: 12
                 Keys.onPressed: event => pane.handleShortcut(event)
@@ -483,11 +486,11 @@ PanelFrame {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 3
                 implicitHeight: 28
-                model: pane.scopes.map((name, index) => index === 0 ? qsTr("Inbox") : name)
-                Accessible.name: qsTr("Save to list")
+                model: pane.scopes.map((name, index) => index === 0 ? strings.t("Inbox") : name)
+                Accessible.name: strings.t("Save to list")
                 ToolTip.visible: hovered && !popup.visible
                 ToolTip.delay: 600
-                ToolTip.text: qsTr("Save to list · Alt+1…9")
+                ToolTip.text: strings.t("Save to list · Alt+1…9")
                 Keys.onPressed: event => pane.handleShortcut(event)
             }
             WorkspaceField {
@@ -495,7 +498,7 @@ PanelFrame {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 3
                 implicitHeight: 28
-                placeholderText: qsTr("#tags, comma separated")
+                placeholderText: strings.t("#tags, comma separated")
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Tab && pane.tagSuggestions.length > 0 && text.split(",").pop().trim().length > 0) {
                         pane.addTag(pane.tagSuggestions[0]);
@@ -508,7 +511,7 @@ PanelFrame {
             WorkspaceButton {
                 implicitHeight: 28
                 primary: true
-                text: pane.saving ? qsTr("Saving…") : qsTr("Save")
+                text: pane.saving ? strings.t("Saving…") : strings.t("Save")
                 enabled: pane.canWrite && !pane.saving && editor.text.trim().length > 0
                 onClicked: pane.submit()
             }

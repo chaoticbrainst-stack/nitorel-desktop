@@ -8,6 +8,9 @@ import "components" as UI
 
 Item {
     id: root
+    property Commons.Translations strings: Commons.Translations {
+        directory: Qt.resolvedUrl("i18n")
+    }
     property var shell
     property var manifest
     property var pluginRegistry
@@ -109,6 +112,10 @@ Item {
     function close() {
         opened = false;
     }
+    function openSettings(page) {
+        workspaceSettings.page = page;
+        workspaceSettings.open();
+    }
 
     FloatingWindow {
         id: desktop
@@ -200,53 +207,53 @@ Item {
             commands: [
                 {
                     id: "create-task",
-                    label: qsTr("Create task"),
+                    label: strings.t("Create task"),
                     available: !!taskPane.provider && !!taskPane.updated && !taskPane.stale && taskPane.projects.length > 0
                 },
                 {
                     id: "create-event",
-                    label: qsTr("Create event"),
+                    label: strings.t("Create event"),
                     available: calendarPane.calendars.some(item => item.writable && !calendarPane.isHidden(item))
                 },
                 {
                     id: "capture",
-                    label: qsTr("Add to Nitorel Dump")
+                    label: strings.t("Add to Nitorel Dump")
                 },
                 {
                     id: "today",
-                    label: qsTr("Go to today")
+                    label: strings.t("Go to today")
                 },
                 {
                     id: "vault-search",
-                    label: qsTr("Search Obsidian notes")
+                    label: strings.t("Search Obsidian notes")
                 },
                 {
                     id: "open-daily",
-                    label: qsTr("Open daily note")
+                    label: strings.t("Open daily note")
                 },
                 {
                     id: "message",
-                    label: qsTr("Message Hermes")
+                    label: strings.t("Message Hermes")
                 },
                 {
                     id: "settings",
-                    label: qsTr("Open settings")
+                    label: strings.t("Open settings")
                 },
                 {
                     id: "providers",
-                    label: qsTr("Change task provider")
+                    label: strings.t("Change task provider")
                 },
                 {
                     id: "refresh",
-                    label: qsTr("Refresh connected modules")
+                    label: strings.t("Refresh connected modules")
                 },
                 {
                     id: "overview",
-                    label: qsTr("Show overview")
+                    label: strings.t("Show overview")
                 }
             ].filter(item => item.available !== false).concat(root.panels.map(panel => ({
                         id: "panel:" + panel.panelKey,
-                        label: qsTr("Focus %1").arg(panel.caption)
+                        label: strings.t("Focus %1").arg(panel.caption)
                     })))
             onInvoke: key => {
                 const panelsForAction = {
@@ -296,6 +303,8 @@ Item {
             id: workspaceSurface
             objectName: "nitorelWorkspace"
             anchors.fill: parent
+            LayoutMirroring.enabled: Commons.I18n.rightToLeft
+            LayoutMirroring.childrenInherit: true
             palette.window: root.appBackground
             palette.windowText: root.appForeground
             palette.button: Qt.tint(root.appBackground, Qt.alpha(root.appForeground, 0.10))
@@ -325,6 +334,7 @@ Item {
                         color: root.appAccent
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.alignment: Qt.AlignVCenter
                         text: "Nitorel"
                         color: root.appForeground
@@ -332,17 +342,18 @@ Item {
                         font.bold: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         id: todayLabel
                         Layout.alignment: Qt.AlignVCenter
                         Layout.leftMargin: 6
-                        text: Qt.formatDate(new Date(), "dddd, d MMMM")
+                        text: new Date().toLocaleString(Qt.locale(Commons.I18n.formatLocale), "dddd, d MMMM")
                         color: Qt.tint(root.appBackground, Qt.alpha(root.appForeground, 0.65))
                         font.pixelSize: 13
                         Timer {
                             interval: 60000
                             running: root.opened
                             repeat: true
-                            onTriggered: todayLabel.text = Qt.formatDate(new Date(), "dddd, d MMMM")
+                            onTriggered: todayLabel.text = new Date().toLocaleString(Qt.locale(Commons.I18n.formatLocale), "dddd, d MMMM")
                         }
                     }
                     Item {
@@ -350,12 +361,12 @@ Item {
                     }
                     UI.WorkspaceButton {
                         subtle: true
-                        text: qsTr("Commands") + "  " + layoutState.commandShortcut
+                        text: strings.t("Commands") + "  " + layoutState.commandShortcut
                         onClicked: commandPalette.open()
                     }
                     UI.WorkspaceButton {
                         subtle: true
-                        text: qsTr("Settings")
+                        text: strings.t("Settings")
                         onClicked: workspaceSettings.open()
                     }
                     UI.NitorelLink {
@@ -365,14 +376,25 @@ Item {
                     UI.WorkspaceButton {
                         id: layoutButton
                         subtle: true
-                        text: root.focusedPanel ? qsTr("Overview") : qsTr("Layout")
+                        text: root.focusedPanel ? strings.t("Overview") : strings.t("Layout")
                         onClicked: root.focusedPanel ? (root.focusedPanel = "") : layoutMenu.popup()
                         Menu {
                             id: layoutMenu
                             Instantiator {
                                 model: root.panels
                                 delegate: MenuItem {
+                                    id: layoutItem
                                     required property var modelData
+                                    contentItem: Text {
+                                        leftPadding: !layoutItem.mirrored && layoutItem.indicator ? layoutItem.indicator.width + layoutItem.spacing : 0
+                                        rightPadding: layoutItem.mirrored && layoutItem.indicator ? layoutItem.indicator.width + layoutItem.spacing : 0
+                                        text: layoutItem.text
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
+                                        color: layoutItem.palette.text
+                                        font: layoutItem.font
+                                    }
                                     text: modelData.caption
                                     checkable: true
                                     checked: root.panelVisible(modelData.panelKey)
@@ -384,7 +406,7 @@ Item {
                             }
                             MenuSeparator {}
                             MenuItem {
-                                text: qsTr("Restore default layout")
+                                text: strings.t("Restore default layout")
                                 onTriggered: {
                                     layoutState.hidden = "";
                                     layoutState.leftRatio = 0.25;
@@ -396,7 +418,7 @@ Item {
                     }
                     UI.WorkspaceButton {
                         subtle: true
-                        text: qsTr("Close")
+                        text: strings.t("Close")
                         onClicked: root.requestClose()
                     }
                 }
@@ -434,6 +456,7 @@ Item {
                         SplitView.preferredWidth: columns.width * 0.25
                         UI.TasksPane {
                             id: taskPane
+                            onSetupRequested: page => root.openSettings(page)
                             panelKey: "tasks"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -447,14 +470,15 @@ Item {
                             Layout.preferredHeight: root.weightFor(panelKey)
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
-                            caption: qsTr("Tasks")
+                            caption: strings.t("Tasks")
                             provider: layoutState.taskProvider
-                            detail: "Refresh to load tasks"
+                            detail: strings.t("Refresh to load tasks")
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                         }
                         UI.HabitPane {
                             id: habitPane
+                            onSetupRequested: page => root.openSettings(page)
                             panelKey: "habit"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -468,8 +492,8 @@ Item {
                             Layout.preferredHeight: root.weightFor(panelKey)
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
-                            caption: "Habit"
-                            detail: qsTr("Connect Nitorel in Settings")
+                            caption: strings.t("Habit")
+                            detail: strings.t("Connect Nitorel in Settings")
                             account: nitorelLink
                             active: root.opened && root.panelVisible(panelKey)
                             Layout.fillWidth: true
@@ -477,6 +501,7 @@ Item {
                         }
                         UI.DumpPane {
                             id: dumpPane
+                            onSetupRequested: page => root.openSettings(page)
                             panelKey: "dump"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -490,8 +515,8 @@ Item {
                             Layout.preferredHeight: root.weightFor(panelKey)
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
-                            caption: qsTr("Dump")
-                            detail: qsTr("Connect Nitorel in Settings")
+                            caption: strings.t("Dump")
+                            detail: strings.t("Connect Nitorel in Settings")
                             account: nitorelLink
                             active: root.opened && root.panelVisible(panelKey)
                             Layout.fillWidth: true
@@ -506,6 +531,7 @@ Item {
                         SplitView.fillWidth: true
                         UI.CalendarPane {
                             id: calendarPane
+                            onSetupRequested: page => root.openSettings(page)
                             panelKey: "calendar"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -519,7 +545,7 @@ Item {
                             Layout.preferredHeight: root.weightFor(panelKey)
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
-                            caption: qsTr("Calendar")
+                            caption: strings.t("Calendar")
                             tasks: taskPane.tasks
                             taskProvider: taskPane.provider
                             active: root.opened && root.panelVisible(panelKey)
@@ -528,6 +554,9 @@ Item {
                         }
                         UI.DailyPane {
                             id: dailyPane
+                            onSetupRequested: page => root.openSettings(page)
+                            needsSetup: vaultPane.settingsLoaded && !vaultPane.configured
+                            setupPage: 3
                             panelKey: "daily"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -541,8 +570,8 @@ Item {
                             Layout.preferredHeight: root.weightFor(panelKey)
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
-                            caption: "Daily note"
-                            detail: "Load today from configured vault"
+                            caption: strings.t("Daily note")
+                            detail: strings.t("Load today from configured vault")
                             vaultPath: vaultPane.configured ? vaultPane.vaultPath : ""
                             dailyFolder: vaultPane.dailyFolder
                             dailyFormat: vaultPane.dailyFormat
@@ -559,6 +588,7 @@ Item {
                         SplitView.preferredWidth: columns.width * 0.30
                         UI.VaultPane {
                             id: vaultPane
+                            onSetupRequested: page => root.openSettings(page)
                             panelKey: "vault"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -573,12 +603,13 @@ Item {
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
                             caption: "Obsidian"
-                            detail: "Choose your vault"
+                            detail: strings.t("Choose your vault")
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                         }
                         UI.HermesPane {
                             id: hermesPane
+                            onSetupRequested: page => root.openSettings(page)
                             panelKey: "hermes"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -594,7 +625,7 @@ Item {
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
                             caption: "Hermes"
                             active: root.opened && root.panelVisible(panelKey)
-                            detail: qsTr("Connect the local Hermes gateway in Settings")
+                            detail: strings.t("Connect the local Hermes gateway in Settings")
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                         }

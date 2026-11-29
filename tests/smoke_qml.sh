@@ -8,11 +8,18 @@ mkdir -p "$scratch"/{bin,config/nitorel-desktop,runtime,vault/Daily,cache}
 chmod 700 "$scratch/runtime"
 ln -s "$repo" "$scratch/plugin"
 ln -s /usr/share/omarchy/shell/Commons "$scratch/Commons"
+ln -s /usr/share/omarchy/shell/Ui "$scratch/Ui"
 cp -- "$repo/tests/workspace_smoke.qml" "$scratch/shell.qml"
 
 printf '{"vault":"%s","dailyFolder":"Daily","dailyFormat":"yyyy-MM-dd"}\n' "$scratch/vault" > "$scratch/config/nitorel-desktop/vault.json"
 printf '# Fixture note\n\nA note for the workspace smoke test.\n' > "$scratch/vault/Fixture.md"
 printf '# Daily note\n\n- [ ] Review today\n' > "$scratch/vault/Daily/$(date +%F).md"
+# NITOREL_SMOKE_LANGUAGE=tr runs the workspace with the Omarchy language set to that code.
+if [[ -n "${NITOREL_SMOKE_LANGUAGE:-}" ]]; then
+  mkdir -p "$scratch/config/omarchy"
+  printf '%s\n' "$NITOREL_SMOKE_LANGUAGE" > "$scratch/config/omarchy/language"
+fi
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 export NITOREL_FIXTURE_DAY="$(date +%F)"
 export NITOREL_FIXTURE_DUMP="$scratch/dump-capture.json"
 export NITOREL_FIXTURE_HABIT="$scratch/habit-checked"

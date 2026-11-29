@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
@@ -7,6 +8,8 @@ import Quickshell.Io
 PanelFrame {
     id: pane
     property string provider: ""
+    needsSetup: provider === ""
+    setupPage: 0
     property var capabilities: ({})
     property string requestBody: ""
     property string filterMode: "Today"
@@ -26,7 +29,7 @@ PanelFrame {
         mutationSignature = "";
         mutationKey = "";
         editor.close();
-        detail = provider ? qsTr("Refresh to load tasks") : qsTr("Choose a task provider in Settings");
+        detail = provider ? strings.t("Refresh to load tasks") : strings.t("Choose a task provider in Settings");
         if (provider && !busy)
             Qt.callLater(refresh);
     }
@@ -122,7 +125,7 @@ PanelFrame {
                     pane.stale = true;
                     if (pane.operation !== "list")
                         pane.mutationUncertain = true;
-                    pane.detail = (pane.updated ? "Stale · " : "") + (response.error || "Request failed");
+                    pane.detail = (pane.updated ? pane.strings.t("Stale · %1") : "%1").arg(pane.strings.t(response.error || "Request failed"));
                     return;
                 }
                 if (pane.operation !== "list") {
@@ -136,7 +139,7 @@ PanelFrame {
                     pane.mutationUncertain = true;
                     if (editor.opened)
                         editor.close();
-                    pane.detail = "Operation acknowledged · refreshing";
+                    pane.detail = pane.strings.t("Operation acknowledged · refreshing");
                     Qt.callLater(pane.refresh);
                     return;
                 }
@@ -146,12 +149,12 @@ PanelFrame {
                 pane.tasks = response.items;
                 pane.projects = response.projects || [];
                 pane.updated = Qt.formatTime(new Date(), "HH:mm");
-                pane.detail = qsTr("%1 open · updated %2").arg(pane.tasks.length).arg(pane.updated) + (response.projectError ? " · " + response.projectError : "");
+                pane.detail = strings.t("%1 open · updated %2").arg(pane.tasks.length).arg(pane.updated) + (response.projectError ? " · " + response.projectError : "");
             } catch (e) {
                 pane.stale = true;
                 if (pane.operation !== "list")
                     pane.mutationUncertain = true;
-                pane.detail = "Invalid provider response · refresh before retrying";
+                pane.detail = pane.strings.t("Invalid provider response · refresh before retrying");
             }
         }
     }
@@ -189,27 +192,27 @@ PanelFrame {
         anchors.centerIn: parent
         width: Math.min(420, parent.width - 24)
         modal: true
-        title: pane.selectedTask ? qsTr("Edit task") : qsTr("New task")
+        title: pane.selectedTask ? strings.t("Edit task") : strings.t("New task")
         closePolicy: Popup.NoAutoClose
         ColumnLayout {
             width: parent.width
             WorkspaceField {
                 id: titleInput
                 Layout.fillWidth: true
-                placeholderText: "Task title"
+                placeholderText: strings.t("Task title")
                 enabled: !pane.busy
             }
             WorkspaceField {
                 id: descriptionInput
                 visible: pane.capabilities.description === true
                 Layout.fillWidth: true
-                placeholderText: qsTr("Description")
+                placeholderText: strings.t("Description")
             }
             WorkspaceField {
                 id: recurrenceInput
                 visible: pane.capabilities.recurrence === true
                 Layout.fillWidth: true
-                placeholderText: pane.provider === "todoist" ? qsTr("Repeat, for example every Monday") : qsTr("Repeat, for example FREQ=WEEKLY")
+                placeholderText: pane.provider === "todoist" ? strings.t("Repeat, for example every Monday") : strings.t("Repeat, for example FREQ=WEEKLY")
             }
             WorkspaceSelect {
                 id: parentInput
@@ -218,7 +221,7 @@ PanelFrame {
                 model: [
                     {
                         id: "",
-                        title: qsTr("No parent task")
+                        title: strings.t("No parent task")
                     }
                 ].concat(pane.tasks.filter(task => task.projectId === projectInput.currentValue))
                 textRole: "title"
@@ -231,7 +234,7 @@ PanelFrame {
                 textRole: "name"
                 valueRole: "id"
                 onActivated: parentInput.currentIndex = 0
-                displayText: pane.selectedTask ? (pane.projectFor(pane.selectedTask.projectId)?.name || "Existing project") : currentIndex < 0 ? "Select a project" : currentText
+                displayText: pane.selectedTask ? (pane.projectFor(pane.selectedTask.projectId)?.name || strings.t("Existing project")) : currentIndex < 0 ? strings.t("Select a project") : currentText
                 enabled: !pane.busy && !pane.selectedTask
             }
             RowLayout {
@@ -240,16 +243,16 @@ PanelFrame {
                     id: calendarVisible
                     Layout.fillWidth: true
                     checkable: true
-                    text: pane.dueDate ? Qt.formatDateTime(pane.dueDate, "dd MMM yyyy, HH:mm") : "Select due date"
+                    text: pane.dueDate ? pane.formatDate(pane.dueDate, "d MMM yyyy, HH:mm") : strings.t("Select due date")
                     enabled: !pane.busy
                 }
                 WorkspaceButton {
-                    text: "Today"
+                    text: strings.t("Today")
                     enabled: !pane.busy
                     onClicked: pane.chooseDate(new Date())
                 }
                 WorkspaceButton {
-                    text: "Clear"
+                    text: strings.t("Clear")
                     enabled: !pane.busy && pane.dueDate !== null
                     onClicked: {
                         pane.dueDate = null;
@@ -268,9 +271,10 @@ PanelFrame {
                         onClicked: pane.shiftMonth(-1)
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        text: Qt.formatDate(pane.calendarMonth, "MMMM yyyy")
+                        text: pane.formatDate(pane.calendarMonth, "MMMM yyyy")
                         color: pane.foreground
                     }
                     WorkspaceButton {
@@ -282,8 +286,9 @@ PanelFrame {
                     columns: 7
                     Layout.fillWidth: true
                     Repeater {
-                        model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                        model: [0, 1, 2, 3, 4, 5, 6].map(offset => pane.formatDate(new Date(2024, 0, 1 + offset, 12), "ddd"))
                         Text {
+                            textFormat: Text.PlainText
                             required property string modelData
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
@@ -309,7 +314,8 @@ PanelFrame {
                 Layout.fillWidth: true
                 visible: pane.dueDate !== null || calendarVisible.checked
                 Text {
-                    text: "Time"
+                    textFormat: Text.PlainText
+                    text: strings.t("Time")
                     color: pane.muted
                 }
                 WorkspaceSelect {
@@ -327,6 +333,7 @@ PanelFrame {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: ":"
                     color: pane.foreground
                 }
@@ -347,10 +354,11 @@ PanelFrame {
             WorkspaceSelect {
                 id: priorityInput
                 Layout.fillWidth: true
-                model: ["None", "Low", "Medium", "High"]
+                model: [strings.t("No priority"), strings.t("Low"), strings.t("Medium"), strings.t("High")]
                 enabled: !pane.busy
             }
             Text {
+                textFormat: Text.PlainText
                 id: validation
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -359,7 +367,7 @@ PanelFrame {
             }
             RowLayout {
                 WorkspaceButton {
-                    text: "Save"
+                    text: strings.t("Save")
                     enabled: !pane.busy && !pane.stale && !pane.mutationUncertain && titleInput.text.trim().length > 0 && (!!pane.selectedTask || projectInput.currentIndex >= 0)
                     onClicked: {
                         let p = {
@@ -384,7 +392,7 @@ PanelFrame {
                     }
                 }
                 WorkspaceButton {
-                    text: "Close"
+                    text: strings.t("Close")
                     enabled: !pane.busy
                     onClicked: editor.close()
                 }
@@ -395,7 +403,7 @@ PanelFrame {
         id: moveDialog
         parent: Overlay.overlay
         anchors.centerIn: parent
-        title: qsTr("Move task to project")
+        title: strings.t("Move task to project")
         modal: true
         ColumnLayout {
             WorkspaceSelect {
@@ -407,7 +415,7 @@ PanelFrame {
             }
             RowLayout {
                 WorkspaceButton {
-                    text: qsTr("Move")
+                    text: strings.t("Move")
                     enabled: moveTarget.currentIndex >= 0 && !pane.busy
                     onClicked: {
                         pane.request("move", Object.assign({}, pane.selectedTask, {
@@ -417,7 +425,7 @@ PanelFrame {
                     }
                 }
                 WorkspaceButton {
-                    text: qsTr("Cancel")
+                    text: strings.t("Cancel")
                     onClicked: moveDialog.close()
                 }
             }
@@ -437,7 +445,7 @@ PanelFrame {
         palette.highlightedText: pane.surface
         anchors.centerIn: parent
         modal: true
-        title: qsTr("Delete task?")
+        title: strings.t("Delete task?")
         width: Math.min(360, parent.width - 24)
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: {
@@ -461,8 +469,8 @@ PanelFrame {
         const day = dayKey(due);
         const today = dayKey(new Date());
         const tomorrow = dayKey(new Date(Date.now() + 86400000));
-        const name = day === today ? qsTr("Today") : day === tomorrow ? qsTr("Tomorrow") : Qt.formatDate(new Date(day + "T12:00:00"), "d MMM");
-        return due.length === 10 ? name : name + " · " + Qt.formatTime(new Date(due), "HH:mm");
+        const name = day === today ? strings.t("Today") : day === tomorrow ? strings.t("Tomorrow") : pane.formatDate(new Date(day + "T12:00:00"), "d MMM");
+        return due.length === 10 ? name : name + " · " + pane.formatDate(new Date(due), "HH:mm");
     }
     readonly property bool canMutate: !busy && !stale && !mutationUncertain
     ColumnLayout {
@@ -473,21 +481,21 @@ PanelFrame {
             spacing: 4
             WorkspaceSelect {
                 Layout.preferredWidth: 104
-                model: [qsTr("Today"), qsTr("Upcoming"), qsTr("Overdue"), qsTr("All")]
+                model: [strings.t("Today"), strings.t("Upcoming"), strings.t("Overdue"), strings.t("All")]
                 onActivated: pane.filterMode = ["Today", "Upcoming", "Overdue", "All"][currentIndex]
             }
             WorkspaceField {
                 id: filter
                 Layout.fillWidth: true
-                placeholderText: qsTr("Search tasks")
+                placeholderText: strings.t("Search tasks")
             }
             WorkspaceButton {
                 primary: true
                 text: "+"
                 font.pixelSize: 15
-                Accessible.name: qsTr("New task")
+                Accessible.name: strings.t("New task")
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("New task")
+                ToolTip.text: strings.t("New task")
                 enabled: pane.canMutate && pane.updated !== "" && pane.projects.length > 0
                 onClicked: pane.edit(null)
             }
@@ -495,9 +503,9 @@ PanelFrame {
                 subtle: true
                 text: "↻"
                 font.pixelSize: 14
-                Accessible.name: qsTr("Refresh tasks")
+                Accessible.name: strings.t("Refresh tasks")
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("Refresh")
+                ToolTip.text: strings.t("Refresh")
                 enabled: !pane.busy
                 onClicked: pane.refresh()
             }
@@ -514,7 +522,7 @@ PanelFrame {
                 anchors.rightMargin: 3
                 Text {
                     Layout.fillWidth: true
-                    text: qsTr("Completed “%1”").arg(pane.undoTask ? pane.undoTask.title : "")
+                    text: strings.t("Completed “%1”").arg(pane.undoTask ? pane.undoTask.title : "")
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: pane.foreground
@@ -523,7 +531,7 @@ PanelFrame {
                 WorkspaceButton {
                     subtle: true
                     implicitHeight: 24
-                    text: qsTr("Undo")
+                    text: strings.t("Undo")
                     enabled: pane.canMutate
                     onClicked: pane.request("reopen", pane.undoTask)
                 }
@@ -575,7 +583,7 @@ PanelFrame {
                         implicitHeight: 18
                         hoverEnabled: true
                         enabled: taskRow.actionable
-                        Accessible.name: qsTr("Complete %1").arg(taskRow.modelData.title)
+                        Accessible.name: strings.t("Complete %1").arg(taskRow.modelData.title)
                         onClicked: pane.request("complete", taskRow.modelData)
                         background: Rectangle {
                             radius: 9
@@ -584,6 +592,7 @@ PanelFrame {
                             border.color: completeButton.visualFocus ? pane.accent : pane.priorityColor(taskRow.modelData.priority)
                             opacity: completeButton.enabled ? 1 : 0.45
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 visible: completeButton.hovered
                                 text: "✓"
@@ -642,7 +651,7 @@ PanelFrame {
                         opacity: taskRow.showActions ? 1 : 0
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: 90
+                                duration: Commons.Style.duration(90)
                             }
                         }
                         WorkspaceButton {
@@ -652,7 +661,7 @@ PanelFrame {
                             leftPadding: 7
                             rightPadding: 7
                             font.pixelSize: 11
-                            text: qsTr("Edit")
+                            text: strings.t("Edit")
                             enabled: taskRow.actionable
                             onClicked: pane.edit(taskRow.modelData)
                         }
@@ -663,7 +672,7 @@ PanelFrame {
                             leftPadding: 7
                             rightPadding: 7
                             font.pixelSize: 11
-                            text: qsTr("Move")
+                            text: strings.t("Move")
                             visible: pane.capabilities.move === true && pane.projects.length > 1
                             enabled: pane.canMutate
                             onClicked: {
@@ -680,7 +689,7 @@ PanelFrame {
                             leftPadding: 7
                             rightPadding: 7
                             font.pixelSize: 11
-                            text: qsTr("Delete")
+                            text: strings.t("Delete")
                             enabled: taskRow.actionable
                             onClicked: {
                                 pane.selectedTask = taskRow.modelData;
@@ -696,7 +705,7 @@ PanelFrame {
                 visible: pane.updated !== "" && taskList.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: filter.text ? qsTr("No tasks match “%1”").arg(filter.text) : pane.filterMode === "Today" ? qsTr("✓  Nothing due today") : pane.filterMode === "Overdue" ? qsTr("Nothing overdue") : qsTr("No tasks here")
+                text: filter.text ? strings.t("No tasks match “%1”").arg(filter.text) : pane.filterMode === "Today" ? strings.t("✓  Nothing due today") : pane.filterMode === "Overdue" ? strings.t("Nothing overdue") : strings.t("No tasks here")
                 textFormat: Text.PlainText
                 color: pane.muted
                 font.pixelSize: 12

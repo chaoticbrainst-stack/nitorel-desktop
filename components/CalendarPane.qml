@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtCore
@@ -6,6 +7,8 @@ import QtCore
 PanelFrame {
     id: pane
     property bool active: false
+    needsSetup: loadedRange !== "" && connected.length === 0
+    setupPage: 1
     property var tasks: []
     property string taskProvider: ""
     property date cursor: new Date()
@@ -159,14 +162,14 @@ PanelFrame {
                     pane.events = result.events;
                     pane.loadedRange = pane.requestedRange;
                     const errors = Object.keys(result.errors).map(name => name + ": " + result.errors[name]);
-                    pane.detail = errors.length ? errors.join(" · ") : pane.connected.length ? qsTr("%1 calendars").arg(pane.calendars.length) : qsTr("Connect Google Calendar or iCloud in Settings");
+                    pane.detail = errors.length ? errors.join(" · ") : pane.connected.length ? pane.strings.tn("%1 calendars", pane.calendars.length).arg(Commons.I18n.formatNumber(pane.calendars.length)) : strings.t("Connect Google Calendar or iCloud in Settings");
                 } else
-                    pane.detail = result.error;
+                    pane.detail = pane.strings.t(result.error);
             } else if (result.ok) {
                 editor.close();
                 pane.refreshPending = true;
             } else
-                pane.dialogError = result.error;
+                pane.dialogError = pane.strings.t(result.error);
             if (pane.refreshPending) {
                 pane.refreshPending = false;
                 Qt.callLater(pane.refresh);
@@ -187,18 +190,18 @@ PanelFrame {
 
     function title() {
         if (mode === "Month")
-            return Qt.formatDate(cursor, "MMMM yyyy");
+            return formatDate(cursor, "MMMM yyyy");
         if (mode === "Day")
-            return Qt.formatDate(cursor, "dddd, d MMMM");
+            return formatDate(cursor, "dddd, d MMMM");
         const days = range();
         const first = days[0], last = days[days.length - 1];
-        return first.getMonth() === last.getMonth() ? Qt.formatDate(first, "d") + " – " + Qt.formatDate(last, "d MMMM yyyy") : Qt.formatDate(first, "d MMM") + " – " + Qt.formatDate(last, "d MMM yyyy");
+        return first.getMonth() === last.getMonth() ? formatDate(first, "d") + " – " + formatDate(last, "d MMMM yyyy") : formatDate(first, "d MMM") + " – " + formatDate(last, "d MMM yyyy");
     }
     function entryText(entry) {
-        return (entry.allDay ? "" : Qt.formatTime(new Date(entry.start), "HH:mm") + "  ") + entry.title;
+        return (entry.allDay ? "" : formatDate(new Date(entry.start), "HH:mm") + "  ") + entry.title;
     }
     readonly property string todayKey: key(new Date())
-    readonly property var modes: [["Day", qsTr("Day")], ["Week", qsTr("Week")], ["Month", qsTr("Month")]]
+    readonly property var modes: [["Day", strings.t("Day")], ["Week", strings.t("Week")], ["Month", strings.t("Month")]]
 
     component EntryChip: AbstractButton {
         id: chip
@@ -242,20 +245,20 @@ PanelFrame {
             spacing: 4
             WorkspaceButton {
                 subtle: true
-                text: "‹"
+                text: Commons.I18n.rightToLeft ? "›" : "‹"
                 font.pixelSize: 15
-                Accessible.name: qsTr("Previous range")
+                Accessible.name: strings.t("Previous range")
                 onClicked: pane.move(-1)
             }
             WorkspaceButton {
-                text: qsTr("Today")
+                text: strings.t("Today")
                 onClicked: pane.cursor = new Date()
             }
             WorkspaceButton {
                 subtle: true
-                text: "›"
+                text: Commons.I18n.rightToLeft ? "‹" : "›"
                 font.pixelSize: 15
-                Accessible.name: qsTr("Next range")
+                Accessible.name: strings.t("Next range")
                 onClicked: pane.move(1)
             }
             Text {
@@ -295,7 +298,7 @@ PanelFrame {
             }
             WorkspaceButton {
                 subtle: true
-                text: qsTr("Calendars")
+                text: strings.t("Calendars")
                 enabled: pane.calendars.length > 0
                 onClicked: calendarsMenu.popup()
             }
@@ -303,9 +306,9 @@ PanelFrame {
                 primary: true
                 text: "+"
                 font.pixelSize: 15
-                Accessible.name: qsTr("Create event")
+                Accessible.name: strings.t("Create event")
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("New event")
+                ToolTip.text: strings.t("New event")
                 enabled: !client.busy && pane.calendars.some(item => item.writable && !pane.isHidden(item))
                 onClicked: pane.openEvent(null)
             }
@@ -342,12 +345,14 @@ PanelFrame {
                             y: 7
                             width: 52
                             Text {
-                                text: Qt.formatDate(dayRow.modelData, "ddd").toLocaleUpperCase()
+                                textFormat: Text.PlainText
+                                text: pane.formatDate(dayRow.modelData, "ddd").toLocaleUpperCase()
                                 color: dayRow.today ? pane.accent : pane.muted
                                 font.pixelSize: 10
                                 font.bold: true
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: Qt.formatDate(dayRow.modelData, "d")
                                 color: dayRow.today ? pane.accent : pane.foreground
                                 font.pixelSize: 18
@@ -383,11 +388,12 @@ PanelFrame {
                 Repeater {
                     model: pane.mode === "Month" ? pane.range().slice(0, 7) : []
                     Text {
+                        textFormat: Text.PlainText
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         horizontalAlignment: Text.AlignHCenter
-                        text: Qt.formatDate(modelData, "ddd")
+                        text: pane.formatDate(modelData, "ddd")
                         color: pane.muted
                         font.pixelSize: 10
                         font.bold: true
@@ -425,6 +431,7 @@ PanelFrame {
                             radius: 10
                             color: cell.today ? pane.accent : "transparent"
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: cell.modelData.getDate()
                                 color: cell.today ? pane.baseBackground : cell.inMonth ? pane.foreground : pane.muted
@@ -447,8 +454,9 @@ PanelFrame {
                                 }
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 visible: cell.dayEntries.length > cell.fits
-                                text: qsTr("+%1 more").arg(cell.dayEntries.length - Math.max(0, cell.fits - 1))
+                                text: strings.t("+%1 more").arg(cell.dayEntries.length - Math.max(0, cell.fits - 1))
                                 color: pane.muted
                                 font.pixelSize: 10
                                 leftPadding: 4
@@ -473,7 +481,18 @@ PanelFrame {
         Instantiator {
             model: pane.calendars
             delegate: MenuItem {
+                id: calendarItem
                 required property var modelData
+                contentItem: Text {
+                    leftPadding: !calendarItem.mirrored && calendarItem.indicator ? calendarItem.indicator.width + calendarItem.spacing : 0
+                    rightPadding: calendarItem.mirrored && calendarItem.indicator ? calendarItem.indicator.width + calendarItem.spacing : 0
+                    text: calendarItem.text
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                    color: calendarItem.palette.text
+                    font: calendarItem.font
+                }
                 text: modelData.name
                 checkable: true
                 checked: !pane.isHidden(modelData)
@@ -489,7 +508,7 @@ PanelFrame {
         width: 440
         parent: Overlay.overlay
         anchors.centerIn: parent
-        title: pane.selectedEvent ? qsTr("Event details") : qsTr("New event")
+        title: pane.selectedEvent ? strings.t("Event details") : strings.t("New event")
         modal: true
         readonly property bool editable: !pane.selectedEvent || pane.selectedEvent.writable
         ColumnLayout {
@@ -510,39 +529,40 @@ PanelFrame {
                 id: titleField
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                placeholderText: qsTr("Title")
+                placeholderText: strings.t("Title")
             }
             CheckBox {
                 id: allDay
-                text: qsTr("All day")
+                text: strings.t("All day")
                 enabled: editor.editable
             }
             Label {
-                text: allDay.checked ? qsTr("Start and exclusive end (YYYY-MM-DD)") : qsTr("Start and end in local time (YYYY-MM-DD HH:MM)")
+                textFormat: Text.PlainText
+                text: allDay.checked ? strings.t("Start and exclusive end (YYYY-MM-DD)") : strings.t("Start and end in local time (YYYY-MM-DD HH:MM)")
             }
             WorkspaceField {
                 id: startField
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                Accessible.name: qsTr("Start")
+                Accessible.name: strings.t("Start")
             }
             WorkspaceField {
                 id: endField
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                Accessible.name: qsTr("End")
+                Accessible.name: strings.t("End")
             }
             WorkspaceField {
                 id: recurrence
                 visible: !pane.selectedEvent
                 Layout.fillWidth: true
-                placeholderText: qsTr("Optional recurrence, e.g. FREQ=WEEKLY")
+                placeholderText: strings.t("Optional recurrence, e.g. FREQ=WEEKLY")
             }
             WorkspaceEditor {
                 id: description
                 readOnly: !editor.editable
                 Layout.fillWidth: true
-                placeholderText: qsTr("Description")
+                placeholderText: strings.t("Description")
                 textFormat: TextEdit.PlainText
             }
             Label {
@@ -554,19 +574,19 @@ PanelFrame {
             }
             RowLayout {
                 WorkspaceButton {
-                    text: qsTr("Save")
+                    text: strings.t("Save")
                     visible: editor.editable
                     enabled: !client.busy && titleField.text.trim().length > 0
                     onClicked: pane.saveEvent(pane.selectedEvent ? "update" : "create")
                 }
                 WorkspaceButton {
-                    text: qsTr("Delete")
+                    text: strings.t("Delete")
                     visible: !!pane.selectedEvent && editor.editable
                     enabled: !client.busy
                     onClicked: confirmDelete.open()
                 }
                 WorkspaceButton {
-                    text: qsTr("Close")
+                    text: strings.t("Close")
                     enabled: !client.busy
                     onClicked: editor.close()
                 }
@@ -577,7 +597,7 @@ PanelFrame {
         id: confirmDelete
         parent: Overlay.overlay
         anchors.centerIn: parent
-        title: qsTr("Delete this event?")
+        title: strings.t("Delete this event?")
         modal: true
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: pane.saveEvent("delete")

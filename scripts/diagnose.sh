@@ -13,5 +13,5 @@ if command -v jq >/dev/null; then
   hyprctl clients -j | jq '[.[] | select(.title == "Nitorel Desktop") | {title,workspace,floating,size}]'
 fi
 echo "=== Relevant journal messages ==="
-journalctl --user -b --no-pager -n 3000 2>/dev/null | grep -Ei 'com\.nitorel\.desktop|Nitorel P0|Panel\.qml|WorkspaceTile\.qml' | tail -n 60 || true
+journalctl --user -b --no-pager -n 3000 2>/dev/null | grep -Ei 'com\.nitorel\.desktop|Nitorel P0|Panel\.qml|BarWidget\.qml' | tail -n 60 || true
 echo "Review output for personal paths before sharing publicly."

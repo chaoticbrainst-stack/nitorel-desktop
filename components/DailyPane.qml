@@ -94,11 +94,11 @@ PanelFrame {
             try {
                 let r = JSON.parse(output.text)
                 if (code !== 0 || !r.ok) {
-                    pane.detail = r.error || "Daily note request failed"
+                    pane.detail = pane.strings.t(r.error || "Daily note request failed")
                     if (pane.operation === "daily-save") pane.externalChange = true
                     return
                 }
-                if (pane.sentKey !== pane.targetKey) { pane.detail = "Vault or date changed; load the selected note"; return }
+                if (pane.sentKey !== pane.targetKey) { pane.detail = pane.strings.t("Vault or date changed; load the selected note"); return }
                 if (pane.operation === "daily-read") {
                     pane.savedNoteText = r.content
                     editor.text = r.content
@@ -107,8 +107,8 @@ PanelFrame {
                     pane.externalChange = false
                 } else pane.savedNoteText = pane.sentBody
                 pane.revision = r.revision
-                pane.detail = pane.operation === "daily-save" ? "Saved · " + pane.sentDay : "Loaded · " + pane.sentDay
-            } catch(e) { pane.detail = "Invalid vault response" }
+                pane.detail = (pane.operation === "daily-save" ? pane.strings.t("Saved · %1") : pane.strings.t("Loaded · %1")).arg(pane.sentDay)
+            } catch(e) { pane.detail = pane.strings.t("Invalid vault response") }
         }
     }
     ColumnLayout {
@@ -117,7 +117,7 @@ PanelFrame {
             Layout.fillWidth: true
             spacing: 4
             Text {
-                text: Qt.formatDate(new Date(pane.day + "T12:00:00"), "dddd, d MMMM")
+                text: pane.formatDate(new Date(pane.day + "T12:00:00"), "dddd, d MMMM")
                 color: pane.foreground
                 font.pixelSize: 13
                 font.bold: true
@@ -131,7 +131,7 @@ PanelFrame {
                 radius: 3.5
                 color: pane.warning
                 ToolTip.visible: dirtyHover.hovered
-                ToolTip.text: qsTr("Unsaved changes")
+                ToolTip.text: strings.t("Unsaved changes")
                 HoverHandler { id: dirtyHover }
             }
             Item { Layout.fillWidth: true }
@@ -139,24 +139,25 @@ PanelFrame {
                 subtle: true
                 checkable: true
                 checked: preference.autosave
-                text: qsTr("Autosave")
+                text: strings.t("Autosave")
                 font.pixelSize: 11
                 onToggled: preference.autosave = checked
             }
-            WorkspaceButton { subtle: true; text: pane.previewing ? qsTr("Edit") : qsTr("Preview"); enabled: !!pane.loadedKey; onClicked: pane.previewing = !pane.previewing }
+            WorkspaceButton { subtle: true; text: pane.previewing ? strings.t("Edit") : strings.t("Preview"); enabled: !!pane.loadedKey; onClicked: pane.previewing = !pane.previewing }
             WorkspaceButton {
                 subtle: true
-                text: qsTr("Obsidian")
+                text: strings.t("Obsidian")
                 enabled: pane.notePath !== "" && pane.revision !== "missing"
                 onClicked: Qt.openUrlExternally("obsidian://open?path=" + encodeURIComponent(pane.vaultPath + "/" + pane.notePath))
             }
-            WorkspaceButton { subtle: true; text: "↻"; font.pixelSize: 14; Accessible.name: qsTr("Reload daily note"); ToolTip.visible: hovered; ToolTip.text: qsTr("Reload"); enabled: !pane.busy && !!pane.active && pane.vaultPath && !pane.dirty; onClicked: pane.request("daily-read") }
-            WorkspaceButton { subtle: true; danger: true; text: qsTr("Revert"); visible: pane.dirty; enabled: !pane.busy; onClicked: revertDialog.open() }
-            WorkspaceButton { primary: true; text: qsTr("Save"); visible: !preference.autosave || pane.dirty; enabled: !pane.busy && pane.loadedKey === pane.targetKey && pane.dirty; onClicked: pane.request("daily-save") }
+            WorkspaceButton { subtle: true; text: "↻"; font.pixelSize: 14; Accessible.name: strings.t("Reload daily note"); ToolTip.visible: hovered; ToolTip.text: strings.t("Reload"); enabled: !pane.busy && !!pane.active && pane.vaultPath && !pane.dirty; onClicked: pane.request("daily-read") }
+            WorkspaceButton { subtle: true; danger: true; text: strings.t("Revert"); visible: pane.dirty; enabled: !pane.busy; onClicked: revertDialog.open() }
+            WorkspaceButton { primary: true; text: strings.t("Save"); visible: !preference.autosave || pane.dirty; enabled: !pane.busy && pane.loadedKey === pane.targetKey && pane.dirty; onClicked: pane.request("daily-save") }
         }
         Label {
+            textFormat: Text.PlainText
             visible: pane.externalChange
-            text: qsTr("The note changed on disk. Your draft is still open.")
+            text: strings.t("The note changed on disk. Your draft is still open.")
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: pane.accent
@@ -186,7 +187,7 @@ PanelFrame {
                 textFormat: TextEdit.PlainText
                 font.family: "monospace"
                 font.pixelSize: 12
-                placeholderText: qsTr("Configure the vault in Settings to load today's note")
+                placeholderText: strings.t("Configure the vault in Settings to load today's note")
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) {
                         pane.request("daily-save")
@@ -201,7 +202,7 @@ PanelFrame {
         parent: Overlay.overlay
         anchors.centerIn: parent
         modal: true
-        title: "Discard unsaved draft?"
+        title: strings.t("Discard unsaved draft?")
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: editor.text = pane.savedNoteText
     }

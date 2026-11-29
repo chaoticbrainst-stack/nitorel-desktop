@@ -2,15 +2,23 @@
   "schemaVersion": 1,
   "id": "com.nitorel.desktop",
   "name": "Nitorel Desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Ahmet Canal",
   "license": "MIT",
-  "description": "Experimental native personal workspace for Omarchy.",
+  "description": "Keyboard-first personal workspace: tasks, calendar, notes, habits, quick capture and an AI chat in one tiled window.",
   "kinds": [
-    "panel"
+    "panel",
+    "bar-widget"
   ],
   "entryPoints": {
-    "panel": "Panel.qml"
+    "panel": "Panel.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Nitorel Desktop",
+    "description": "Opens the Nitorel Desktop workspace",
+    "category": "Productivity",
+    "allowMultiple": false
   },
   "keepLoaded": true
 }

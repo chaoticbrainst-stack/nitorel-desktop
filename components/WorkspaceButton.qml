@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls.Basic as Basic
 
 Basic.Button {
@@ -28,7 +29,7 @@ Basic.Button {
         border.width: button.visualFocus ? 2 : 0
         Behavior on color {
             ColorAnimation {
-                duration: 90
+                duration: Commons.Style.duration(90)
             }
         }
     }

@@ -1,10 +1,13 @@
 import QtQuick
+import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 
 PanelFrame {
     id: pane
     required property var account
+    needsSetup: !account.connected && !account.busy
+    setupPage: 2
     property bool active: false
     property var habits: []
     property string day: Qt.formatDate(new Date(), "yyyy-MM-dd")
@@ -54,7 +57,7 @@ PanelFrame {
             pane.accountSignature = signature;
             pane.habits = [];
             pane.loadedDay = "";
-            pane.detail = !pane.account.connected ? qsTr("Connect Nitorel in Settings") : pane.account.capabilities.habitRead ? qsTr("Loading habits") : qsTr("Habit is unavailable on the connected Nitorel service");
+            pane.detail = !pane.account.connected ? strings.t("Connect Nitorel in Settings") : pane.account.capabilities.habitRead ? strings.t("Loading habits") : strings.t("Habit is unavailable on the connected Nitorel service");
             pane.refresh();
         }
     }
@@ -65,14 +68,14 @@ PanelFrame {
                 pane.loadedDay = result.data.date;
                 pane.detail = "";
             } else if (!result.ok)
-                pane.detail = result.error;
+                pane.detail = pane.strings.t(result.error);
         } else if (operation === "habit-check-in") {
             if (result.ok) {
                 pane.changeKey = "";
                 progressEditor.close();
                 pane.needsRefresh = true;
             } else
-                pane.detail = result.error;
+                pane.detail = pane.strings.t(result.error);
         }
         if (pane.needsRefresh && pane.active)
             Qt.callLater(pane.refresh);
@@ -90,7 +93,7 @@ PanelFrame {
         }
         input.operationId = changeKey;
         if (!client.request("habit-check-in", input))
-            detail = qsTr("Habit is busy; try again");
+            detail = strings.t("Habit is busy; try again");
     }
     readonly property bool canWrite: account.capabilities.habitWrite === true
     ColumnLayout {
@@ -112,15 +115,16 @@ PanelFrame {
                     color: pane.doneCount === pane.habits.length && pane.habits.length > 0 ? pane.success : pane.accent
                     Behavior on width {
                         NumberAnimation {
-                            duration: 220
+                            duration: Commons.Style.duration(220)
                             easing.type: Easing.OutCubic
                         }
                     }
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.alignment: Qt.AlignVCenter
-                text: pane.loadedDay === pane.day ? qsTr("%1 / %2").arg(pane.doneCount).arg(pane.habits.length) : qsTr("Today")
+                text: pane.loadedDay === pane.day ? strings.t("%1 / %2").arg(pane.doneCount).arg(pane.habits.length) : strings.t("Today")
                 color: pane.foreground
                 font.pixelSize: 12
                 font.bold: true
@@ -129,9 +133,9 @@ PanelFrame {
                 subtle: true
                 text: "↻"
                 font.pixelSize: 14
-                Accessible.name: qsTr("Refresh habits")
+                Accessible.name: strings.t("Refresh habits")
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("Refresh")
+                ToolTip.text: strings.t("Refresh")
                 enabled: !pane.busy && pane.account.capabilities.habitRead === true
                 onClicked: pane.refresh()
             }
@@ -166,7 +170,7 @@ PanelFrame {
                         implicitHeight: 18
                         hoverEnabled: true
                         enabled: pane.canWrite && !pane.busy
-                        Accessible.name: (habitRow.done ? qsTr("Undo %1") : qsTr("Check in %1")).arg(habitRow.modelData.name)
+                        Accessible.name: (habitRow.done ? strings.t("Undo %1") : strings.t("Check in %1")).arg(habitRow.modelData.name)
                         onClicked: pane.change(habitRow.modelData, habitRow.done ? Math.max(0, habitRow.modelData.progress - 1) : habitRow.modelData.target)
                         background: Rectangle {
                             radius: 9
@@ -175,6 +179,7 @@ PanelFrame {
                             border.color: habitRow.done || toggle.visualFocus ? pane.accent : pane.muted
                             opacity: toggle.enabled || habitRow.done ? 1 : 0.5
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 visible: habitRow.done || toggle.hovered
                                 text: "✓"
@@ -193,6 +198,7 @@ PanelFrame {
                         color: habitRow.done ? pane.muted : pane.foreground
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: habitRow.modelData.target > 1
                         text: habitRow.modelData.progress + " / " + habitRow.modelData.target
                         color: pane.muted
@@ -204,7 +210,7 @@ PanelFrame {
                         leftPadding: 7
                         rightPadding: 7
                         font.pixelSize: 11
-                        text: qsTr("Progress")
+                        text: strings.t("Progress")
                         visible: pane.canWrite && habitRow.modelData.target > 1 && (rowHover.hovered || activeFocus)
                         enabled: !pane.busy
                         onClicked: {
@@ -216,9 +222,10 @@ PanelFrame {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: pane.loadedDay === pane.day && pane.habits.length === 0
-                text: qsTr("No habits scheduled today")
+                text: strings.t("No habits scheduled today")
                 color: pane.muted
                 font.pixelSize: 12
             }
@@ -229,7 +236,7 @@ PanelFrame {
         parent: Overlay.overlay
         anchors.centerIn: parent
         modal: true
-        title: qsTr("Set progress")
+        title: strings.t("Set progress")
         standardButtons: Dialog.Close
         RowLayout {
             WorkspaceField {
@@ -237,10 +244,10 @@ PanelFrame {
                 validator: DoubleValidator {
                     bottom: 0
                 }
-                placeholderText: qsTr("Progress")
+                placeholderText: strings.t("Progress")
             }
             WorkspaceButton {
-                text: qsTr("Save")
+                text: strings.t("Save")
                 enabled: valueInput.acceptableInput && !pane.busy
                 onClicked: pane.change(pane.selectedHabit, Number.fromLocaleString(Qt.locale(), valueInput.text))
             }

@@ -8,6 +8,9 @@ import Quickshell.Io
 PanelFrame {
     id: pane
     property string vaultPath: ""
+    property bool settingsLoaded: false
+    needsSetup: settingsLoaded && !configured
+    setupPage: 3
     property bool pinnedOnly: false
     property var pins: pinsForVault()
     property string sentCreatePath: ""
@@ -142,7 +145,9 @@ PanelFrame {
             try {
                 let result = JSON.parse(output.text);
                 if (!result.ok || code !== 0) {
-                    pane.detail = result.error || "Vault request failed";
+                    if (pane.operation === "settings")
+                        pane.settingsLoaded = true;
+                    pane.detail = pane.strings.t(result.error || "Vault request failed");
                     return;
                 }
                 if (pane.operation === "settings" || pane.operation === "configure") {
@@ -156,15 +161,16 @@ PanelFrame {
                     preview.clear();
                     pane.notes = [];
                     pane.configured = !!result.vault;
+                    pane.settingsLoaded = true;
                     if (pane.configured)
                         Qt.callLater(function () {
                             pane.request("list", filter.text);
                         });
                     else
-                        pane.detail = "Choose your vault";
+                        pane.detail = pane.strings.t("Choose your vault");
                 } else if (pane.operation === "list") {
                     pane.notes = result.items;
-                    pane.detail = result.items.length + " Markdown files";
+                    pane.detail = pane.strings.tn("%1 Markdown files", result.items.length).arg(result.items.length);
                 } else if (pane.operation === "read") {
                     pane.noteRevision = result.revision;
                     pane.savedText = result.content;
@@ -177,7 +183,7 @@ PanelFrame {
                 } else if (pane.operation === "edit") {
                     pane.noteRevision = result.revision;
                     pane.savedText = pane.sentNoteText;
-                    pane.detail = "Saved · " + pane.activeNote;
+                    pane.detail = pane.strings.t("Saved · %1").arg(pane.activeNote);
                 } else if (pane.operation === "resolve") {
                     Qt.callLater(() => pane.openNote(result.path));
                 } else if (pane.operation === "create") {
@@ -189,14 +195,14 @@ PanelFrame {
                         capture.clear();
                     if (newPath.text === pane.sentCreatePath)
                         newPath.clear();
-                    pane.detail = "Created: " + result.path;
+                    pane.detail = pane.strings.t("Created · %1").arg(result.path);
                     createDialog.close();
                     Qt.callLater(function () {
                         pane.refreshList();
                     });
                 }
             } catch (e) {
-                pane.detail = "Vault response failed: " + e;
+                pane.detail = pane.strings.t("Invalid vault response");
             }
         }
     }
@@ -231,7 +237,7 @@ PanelFrame {
             WorkspaceField {
                 id: filter
                 Layout.fillWidth: true
-                placeholderText: qsTr("Search notes  ·  Ctrl+Shift+F")
+                placeholderText: strings.t("Search notes  ·  Ctrl+Shift+F")
                 onTextChanged: searchDebounce.restart()
             }
             Rectangle {
@@ -244,7 +250,7 @@ PanelFrame {
                     anchors.centerIn: parent
                     spacing: 2
                     Repeater {
-                        model: [["all", qsTr("All")], ["recent", qsTr("Recent")], ["pinned", qsTr("Pinned")]]
+                        model: [["all", strings.t("All")], ["recent", strings.t("Recent")], ["pinned", strings.t("Pinned")]]
                         WorkspaceButton {
                             required property var modelData
                             readonly property bool current: modelData[0] === "recent" ? pane.recentOnly : modelData[0] === "pinned" ? pane.pinnedOnly : !pane.recentOnly && !pane.pinnedOnly
@@ -267,9 +273,9 @@ PanelFrame {
                 primary: true
                 text: "+"
                 font.pixelSize: 15
-                Accessible.name: qsTr("New note")
+                Accessible.name: strings.t("New note")
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("New note")
+                ToolTip.text: strings.t("New note")
                 enabled: !pane.busy && pane.configured && !pane.dirty
                 onClicked: createDialog.open()
             }
@@ -277,9 +283,9 @@ PanelFrame {
                 subtle: true
                 text: "↻"
                 font.pixelSize: 14
-                Accessible.name: qsTr("Refresh notes")
+                Accessible.name: strings.t("Refresh notes")
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("Refresh")
+                ToolTip.text: strings.t("Refresh")
                 enabled: pane.configured && !pane.busy
                 onClicked: pane.refreshList()
             }
@@ -288,7 +294,7 @@ PanelFrame {
             visible: !pane.recentOnly && !pane.pinnedOnly && pane.notes.length > 0
             Layout.fillWidth: true
             model: ["", ...Array.from(new Set(pane.notes.filter(path => path.includes("/")).map(path => path.slice(0, path.lastIndexOf("/"))))).sort()]
-            displayText: currentText || qsTr("All folders")
+            displayText: currentText || strings.t("All folders")
             onActivated: pane.navigationFolder = currentText
         }
         ListView {
@@ -328,6 +334,7 @@ PanelFrame {
                         Layout.preferredWidth: implicitWidth
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: pane.pins.includes(noteRow.modelData)
                         text: "•"
                         color: pane.accent
@@ -347,12 +354,13 @@ PanelFrame {
                 onClicked: pane.openNote(modelData)
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 16
                 visible: noteList.count === 0 && pane.configured
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: pane.pinnedOnly ? qsTr("Pin notes to keep them here") : pane.recentOnly ? qsTr("Notes you open appear here") : qsTr("No notes found")
+                text: pane.pinnedOnly ? strings.t("Pin notes to keep them here") : pane.recentOnly ? strings.t("Notes you open appear here") : strings.t("No notes found")
                 color: pane.muted
                 font.pixelSize: 12
             }
@@ -380,28 +388,28 @@ PanelFrame {
             WorkspaceButton {
                 subtle: true
                 font.pixelSize: 11
-                text: pane.showingPreview ? qsTr("Edit") : qsTr("Preview")
+                text: pane.showingPreview ? strings.t("Edit") : strings.t("Preview")
                 onClicked: pane.showingPreview = !pane.showingPreview
             }
             WorkspaceButton {
                 subtle: true
                 font.pixelSize: 11
-                text: pane.pins.includes(pane.activeNote) ? qsTr("Unpin") : qsTr("Pin")
+                text: pane.pins.includes(pane.activeNote) ? strings.t("Unpin") : strings.t("Pin")
                 enabled: !pane.busy
                 onClicked: pane.togglePin()
             }
             WorkspaceButton {
                 subtle: true
                 font.pixelSize: 11
-                text: qsTr("Obsidian")
-                Accessible.name: qsTr("Open in Obsidian")
+                text: strings.t("Obsidian")
+                Accessible.name: strings.t("Open in Obsidian")
                 onClicked: Qt.openUrlExternally("obsidian://open?path=" + encodeURIComponent(pane.vaultPath + "/" + pane.activeNote))
             }
             WorkspaceButton {
                 subtle: true
                 danger: true
                 font.pixelSize: 11
-                text: qsTr("Discard")
+                text: strings.t("Discard")
                 visible: pane.dirty
                 enabled: !pane.busy
                 onClicked: discardDialog.open()
@@ -409,14 +417,15 @@ PanelFrame {
             WorkspaceButton {
                 primary: true
                 font.pixelSize: 11
-                text: qsTr("Save")
+                text: strings.t("Save")
                 enabled: pane.dirty && !pane.busy
                 onClicked: pane.saveNote()
             }
         }
         Label {
+            textFormat: Text.PlainText
             visible: pane.changedExternally
-            text: qsTr("The file changed on disk. Refresh after saving or discarding your draft.")
+            text: strings.t("The file changed on disk. Refresh after saving or discarding your draft.")
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: pane.warning
@@ -458,14 +467,14 @@ PanelFrame {
                 wrapMode: TextEdit.Wrap
                 color: pane.foreground
                 textFormat: TextEdit.PlainText
-                placeholderText: qsTr("Empty note")
+                placeholderText: strings.t("Empty note")
             }
         }
         Dialog {
             id: discardDialog
             parent: Overlay.overlay
             anchors.centerIn: parent
-            title: qsTr("Discard unsaved note changes?")
+            title: strings.t("Discard unsaved note changes?")
             modal: true
             standardButtons: Dialog.Yes | Dialog.No
             onAccepted: preview.text = pane.savedText
@@ -477,20 +486,20 @@ PanelFrame {
         anchors.centerIn: parent
         modal: true
         width: 440
-        title: qsTr("New Markdown note")
+        title: strings.t("New Markdown note")
         ColumnLayout {
             width: parent.width
             WorkspaceField {
                 id: newPath
                 Layout.fillWidth: true
-                placeholderText: qsTr("Path relative to vault (file.md)")
+                placeholderText: strings.t("Path relative to vault (file.md)")
             }
             WorkspaceEditor {
                 id: capture
                 Layout.fillWidth: true
                 Layout.preferredHeight: 155
                 wrapMode: TextEdit.Wrap
-                placeholderText: qsTr("Note content")
+                placeholderText: strings.t("Note content")
             }
             Label {
                 visible: pane.detail !== ""
@@ -502,7 +511,7 @@ PanelFrame {
             RowLayout {
                 WorkspaceButton {
                     primary: true
-                    text: qsTr("Create note")
+                    text: strings.t("Create note")
                     enabled: !pane.busy && pane.configured && !pane.dirty && newPath.text.trim().length > 0
                     onClicked: {
                         pane.submittedText = capture.text;
@@ -514,7 +523,7 @@ PanelFrame {
                     }
                 }
                 WorkspaceButton {
-                    text: qsTr("Close")
+                    text: strings.t("Close")
                     enabled: !pane.busy
                     onClicked: createDialog.close()
                 }
