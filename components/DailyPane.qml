@@ -115,19 +115,45 @@ PanelFrame {
         anchors.fill: parent
         RowLayout {
             Layout.fillWidth: true
-            Text { text: pane.day; color: pane.muted }
+            spacing: 4
+            Text {
+                text: Qt.formatDate(new Date(pane.day + "T12:00:00"), "dddd, d MMMM")
+                color: pane.foreground
+                font.pixelSize: 13
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+            Rectangle {
+                visible: pane.dirty
+                Layout.leftMargin: 4
+                implicitWidth: 7
+                implicitHeight: 7
+                radius: 3.5
+                color: pane.warning
+                ToolTip.visible: dirtyHover.hovered
+                ToolTip.text: qsTr("Unsaved changes")
+                HoverHandler { id: dirtyHover }
+            }
             Item { Layout.fillWidth: true }
-            WorkspaceButton { text: pane.previewing ? qsTr("Edit") : qsTr("Preview"); enabled: !!pane.loadedKey; onClicked: pane.previewing = !pane.previewing }
             WorkspaceButton {
+                subtle: true
+                checkable: true
+                checked: preference.autosave
+                text: qsTr("Autosave")
+                font.pixelSize: 11
+                onToggled: preference.autosave = checked
+            }
+            WorkspaceButton { subtle: true; text: pane.previewing ? qsTr("Edit") : qsTr("Preview"); enabled: !!pane.loadedKey; onClicked: pane.previewing = !pane.previewing }
+            WorkspaceButton {
+                subtle: true
                 text: qsTr("Obsidian")
                 enabled: pane.notePath !== "" && pane.revision !== "missing"
                 onClicked: Qt.openUrlExternally("obsidian://open?path=" + encodeURIComponent(pane.vaultPath + "/" + pane.notePath))
             }
-            WorkspaceButton { text: "Load"; enabled: !pane.busy && !!pane.active && pane.vaultPath && !pane.dirty; onClicked: pane.request("daily-read") }
-            WorkspaceButton { text: "Save"; enabled: !pane.busy && pane.loadedKey === pane.targetKey && pane.dirty; onClicked: pane.request("daily-save") }
-            WorkspaceButton { text: "Revert draft"; visible: pane.dirty; enabled: !pane.busy; onClicked: revertDialog.open() }
+            WorkspaceButton { subtle: true; text: "↻"; font.pixelSize: 14; Accessible.name: qsTr("Reload daily note"); ToolTip.visible: hovered; ToolTip.text: qsTr("Reload"); enabled: !pane.busy && !!pane.active && pane.vaultPath && !pane.dirty; onClicked: pane.request("daily-read") }
+            WorkspaceButton { subtle: true; danger: true; text: qsTr("Revert"); visible: pane.dirty; enabled: !pane.busy; onClicked: revertDialog.open() }
+            WorkspaceButton { primary: true; text: qsTr("Save"); visible: !preference.autosave || pane.dirty; enabled: !pane.busy && pane.loadedKey === pane.targetKey && pane.dirty; onClicked: pane.request("daily-save") }
         }
-        CheckBox { text: qsTr("Autosave"); checked: preference.autosave; onToggled: preference.autosave = checked }
         Label {
             visible: pane.externalChange
             text: qsTr("The note changed on disk. Your draft is still open.")
@@ -159,7 +185,8 @@ PanelFrame {
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 font.family: "monospace"
-                placeholderText: "Configure vault and load daily note"
+                font.pixelSize: 12
+                placeholderText: qsTr("Configure the vault in Settings to load today's note")
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) {
                         pane.request("daily-save")

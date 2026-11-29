@@ -27,6 +27,7 @@ PanelFrame {
     property alias draft: editor.text
     readonly property bool reading: reader.busy
     readonly property bool saving: writer.busy
+    busy: reader.busy || writer.busy
     // Until the first account answer arrives, reuse the last known Dump permission so the
     // list loads in parallel with the account check instead of after it.
     readonly property bool canRead: account.connected ? account.capabilities.dumpRead === true : !accountResolved && memory.readable
@@ -319,6 +320,7 @@ PanelFrame {
             WorkspaceButton {
                 Layout.alignment: Qt.AlignTop
                 implicitHeight: 24
+                subtle: true
                 text: "↻"
                 font.pixelSize: 13
                 enabled: !pane.reading
@@ -326,30 +328,6 @@ PanelFrame {
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Refresh")
                 onClicked: pane.refresh()
-            }
-        }
-
-        // Thin activity line instead of replacing the status text while a list loads.
-        Item {
-            id: activity
-            visible: pane.canRead
-            Layout.fillWidth: true
-            implicitHeight: 2
-            clip: true
-            Rectangle {
-                id: sweep
-                visible: pane.reading
-                width: activity.width / 3
-                height: 2
-                radius: 1
-                color: pane.accent
-                NumberAnimation on x {
-                    running: pane.reading
-                    loops: Animation.Infinite
-                    from: -sweep.width
-                    to: activity.width
-                    duration: 900
-                }
             }
         }
 

@@ -313,27 +313,48 @@ Item {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 12
-                spacing: 10
+                spacing: 8
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 6
+                    Rectangle {
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitWidth: 8
+                        implicitHeight: 8
+                        radius: 4
+                        color: root.appAccent
+                    }
                     Text {
-                        text: "Nitorel Desktop"
+                        Layout.alignment: Qt.AlignVCenter
+                        text: "Nitorel"
                         color: root.appForeground
-                        font.pixelSize: 22
+                        font.pixelSize: 18
                         font.bold: true
+                    }
+                    Text {
+                        id: todayLabel
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.leftMargin: 6
+                        text: Qt.formatDate(new Date(), "dddd, d MMMM")
+                        color: Qt.tint(root.appBackground, Qt.alpha(root.appForeground, 0.65))
+                        font.pixelSize: 13
+                        Timer {
+                            interval: 60000
+                            running: root.opened
+                            repeat: true
+                            onTriggered: todayLabel.text = Qt.formatDate(new Date(), "dddd, d MMMM")
+                        }
                     }
                     Item {
                         Layout.fillWidth: true
                     }
-                    Label {
-                        text: Qt.formatDate(new Date(), "ddd, d MMM")
-                        color: root.appForeground
-                    }
                     UI.WorkspaceButton {
-                        text: qsTr("Commands")
+                        subtle: true
+                        text: qsTr("Commands") + "  " + layoutState.commandShortcut
                         onClicked: commandPalette.open()
                     }
                     UI.WorkspaceButton {
+                        subtle: true
                         text: qsTr("Settings")
                         onClicked: workspaceSettings.open()
                     }
@@ -343,6 +364,7 @@ Item {
                     }
                     UI.WorkspaceButton {
                         id: layoutButton
+                        subtle: true
                         text: root.focusedPanel ? qsTr("Overview") : qsTr("Layout")
                         onClicked: root.focusedPanel ? (root.focusedPanel = "") : layoutMenu.popup()
                         Menu {
@@ -373,6 +395,7 @@ Item {
                         }
                     }
                     UI.WorkspaceButton {
+                        subtle: true
                         text: qsTr("Close")
                         onClicked: root.requestClose()
                     }
@@ -393,9 +416,15 @@ Item {
                         layoutState.leftRatio = left.width / width;
                         layoutState.centerRatio = center.width / width;
                     }
-                    handle: Rectangle {
+                    handle: Item {
                         implicitWidth: 8
-                        color: SplitHandle.pressed || SplitHandle.hovered ? root.appAccent : "transparent"
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 2
+                            height: Math.min(parent.height, 48)
+                            radius: 1
+                            color: parent.SplitHandle.pressed ? root.appAccent : parent.SplitHandle.hovered ? Qt.alpha(root.appAccent, 0.6) : "transparent"
+                        }
                     }
                     GridLayout {
                         id: left

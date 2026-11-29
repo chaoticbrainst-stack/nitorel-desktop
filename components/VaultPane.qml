@@ -214,39 +214,72 @@ PanelFrame {
                 pane.request("read", pane.activeNote);
         }
     }
+    function noteName(path) {
+        return path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
+    }
+    function noteFolder(path) {
+        return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    }
+    readonly property bool noteOpen: noteRevision !== ""
     ColumnLayout {
+        id: vaultColumn
         anchors.fill: parent
-        spacing: 5
+        spacing: 6
         RowLayout {
             Layout.fillWidth: true
+            spacing: 4
             WorkspaceField {
                 id: filter
                 Layout.fillWidth: true
-                placeholderText: qsTr("Search filenames")
+                placeholderText: qsTr("Search notes  ·  Ctrl+Shift+F")
                 onTextChanged: searchDebounce.restart()
             }
-            WorkspaceButton {
-                text: qsTr("Recent")
-                checkable: true
-                checked: pane.recentOnly
-                onToggled: {
-                    pane.recentOnly = checked;
-                    if (checked)
-                        pane.pinnedOnly = false;
+            Rectangle {
+                implicitWidth: sourceRow.implicitWidth + 4
+                implicitHeight: 30
+                radius: 7
+                color: Qt.alpha(pane.outline, 0.35)
+                Row {
+                    id: sourceRow
+                    anchors.centerIn: parent
+                    spacing: 2
+                    Repeater {
+                        model: [["all", qsTr("All")], ["recent", qsTr("Recent")], ["pinned", qsTr("Pinned")]]
+                        WorkspaceButton {
+                            required property var modelData
+                            readonly property bool current: modelData[0] === "recent" ? pane.recentOnly : modelData[0] === "pinned" ? pane.pinnedOnly : !pane.recentOnly && !pane.pinnedOnly
+                            implicitHeight: 26
+                            leftPadding: 9
+                            rightPadding: 9
+                            font.pixelSize: 11
+                            primary: current
+                            subtle: !current
+                            text: modelData[1]
+                            onClicked: {
+                                pane.recentOnly = modelData[0] === "recent";
+                                pane.pinnedOnly = modelData[0] === "pinned";
+                            }
+                        }
+                    }
                 }
             }
             WorkspaceButton {
-                text: qsTr("Pinned")
-                checkable: true
-                checked: pane.pinnedOnly
-                onToggled: {
-                    pane.pinnedOnly = checked;
-                    if (checked)
-                        pane.recentOnly = false;
-                }
+                primary: true
+                text: "+"
+                font.pixelSize: 15
+                Accessible.name: qsTr("New note")
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("New note")
+                enabled: !pane.busy && pane.configured && !pane.dirty
+                onClicked: createDialog.open()
             }
             WorkspaceButton {
-                text: "Refresh"
+                subtle: true
+                text: "↻"
+                font.pixelSize: 14
+                Accessible.name: qsTr("Refresh notes")
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Refresh")
                 enabled: pane.configured && !pane.busy
                 onClicked: pane.refreshList()
             }
@@ -259,28 +292,140 @@ PanelFrame {
             onActivated: pane.navigationFolder = currentText
         }
         ListView {
+            id: noteList
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: !pane.noteOpen
+            Layout.preferredHeight: pane.noteOpen ? Math.max(96, vaultColumn.height * (pane.expanded ? 0.3 : 0.34)) : -1
             clip: true
+            spacing: 1
+            boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             model: pane.recentOnly || pane.pinnedOnly ? (pane.recentOnly ? pane.recent : pane.pins).filter(path => path.toLowerCase().includes(filter.text.trim().toLowerCase())) : pane.notes.filter(path => !pane.navigationFolder || path.startsWith(pane.navigationFolder + "/"))
             delegate: ItemDelegate {
+                id: noteRow
                 required property string modelData
+                readonly property bool current: modelData === pane.activeNote
                 width: ListView.view.width
-                contentItem: Text {
-                    text: modelData
-                    color: pane.foreground
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                }
+                implicitHeight: 28
+                leftPadding: 8
+                rightPadding: 8
+                hoverEnabled: true
                 enabled: !pane.busy && !pane.dirty
+                background: Rectangle {
+                    radius: 6
+                    color: noteRow.current ? Qt.alpha(pane.accent, 0.16) : noteRow.hovered ? pane.elevated : "transparent"
+                }
+                contentItem: RowLayout {
+                    spacing: 8
+                    Text {
+                        text: pane.noteName(noteRow.modelData)
+                        color: noteRow.current ? pane.accent : pane.foreground
+                        font.pixelSize: 12
+                        font.bold: noteRow.current
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: implicitWidth
+                    }
+                    Text {
+                        visible: pane.pins.includes(noteRow.modelData)
+                        text: "•"
+                        color: pane.accent
+                        font.pixelSize: 12
+                    }
+                    Text {
+                        text: pane.noteFolder(noteRow.modelData)
+                        color: pane.muted
+                        font.pixelSize: 10
+                        textFormat: Text.PlainText
+                        elide: Text.ElideLeft
+                        horizontalAlignment: Text.AlignRight
+                        Layout.preferredWidth: implicitWidth
+                        Layout.maximumWidth: noteRow.availableWidth * 0.4
+                    }
+                }
                 onClicked: pane.openNote(modelData)
             }
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 16
+                visible: noteList.count === 0 && pane.configured
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: pane.pinnedOnly ? qsTr("Pin notes to keep them here") : pane.recentOnly ? qsTr("Notes you open appear here") : qsTr("No notes found")
+                color: pane.muted
+                font.pixelSize: 12
+            }
+        }
+        RowLayout {
+            visible: pane.noteOpen
+            Layout.fillWidth: true
+            spacing: 4
+            Text {
+                Layout.fillWidth: true
+                text: pane.noteName(pane.activeNote)
+                color: pane.foreground
+                font.pixelSize: 13
+                font.bold: true
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            Rectangle {
+                visible: pane.dirty
+                implicitWidth: 7
+                implicitHeight: 7
+                radius: 3.5
+                color: pane.warning
+            }
+            WorkspaceButton {
+                subtle: true
+                font.pixelSize: 11
+                text: pane.showingPreview ? qsTr("Edit") : qsTr("Preview")
+                onClicked: pane.showingPreview = !pane.showingPreview
+            }
+            WorkspaceButton {
+                subtle: true
+                font.pixelSize: 11
+                text: pane.pins.includes(pane.activeNote) ? qsTr("Unpin") : qsTr("Pin")
+                enabled: !pane.busy
+                onClicked: pane.togglePin()
+            }
+            WorkspaceButton {
+                subtle: true
+                font.pixelSize: 11
+                text: qsTr("Obsidian")
+                Accessible.name: qsTr("Open in Obsidian")
+                onClicked: Qt.openUrlExternally("obsidian://open?path=" + encodeURIComponent(pane.vaultPath + "/" + pane.activeNote))
+            }
+            WorkspaceButton {
+                subtle: true
+                danger: true
+                font.pixelSize: 11
+                text: qsTr("Discard")
+                visible: pane.dirty
+                enabled: !pane.busy
+                onClicked: discardDialog.open()
+            }
+            WorkspaceButton {
+                primary: true
+                font.pixelSize: 11
+                text: qsTr("Save")
+                enabled: pane.dirty && !pane.busy
+                onClicked: pane.saveNote()
+            }
+        }
+        Label {
+            visible: pane.changedExternally
+            text: qsTr("The file changed on disk. Refresh after saving or discarding your draft.")
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: pane.warning
+            font.pixelSize: 11
         }
         ScrollView {
             Layout.fillWidth: true
-            visible: pane.showingPreview
-            Layout.preferredHeight: pane.expanded ? 280 : 100
+            visible: pane.noteOpen && pane.showingPreview
+            Layout.fillHeight: true
             WorkspaceEditor {
                 text: pane.markdown(preview.text)
                 textFormat: TextEdit.MarkdownText
@@ -298,9 +443,9 @@ PanelFrame {
             }
         }
         ScrollView {
-            visible: !pane.showingPreview
+            visible: pane.noteOpen && !pane.showingPreview
             Layout.fillWidth: true
-            Layout.preferredHeight: pane.expanded ? 280 : 100
+            Layout.fillHeight: true
             WorkspaceEditor {
                 id: preview
                 readOnly: !pane.noteRevision || pane.busy
@@ -313,55 +458,17 @@ PanelFrame {
                 wrapMode: TextEdit.Wrap
                 color: pane.foreground
                 textFormat: TextEdit.PlainText
-                placeholderText: "Select a note"
-            }
-        }
-        Label {
-            visible: pane.changedExternally
-            text: qsTr("The file changed on disk. Refresh after saving or discarding your draft.")
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: pane.accent
-        }
-        RowLayout {
-            WorkspaceButton {
-                text: pane.showingPreview ? qsTr("Edit") : qsTr("Preview")
-                enabled: !!pane.noteRevision
-                onClicked: pane.showingPreview = !pane.showingPreview
-            }
-            WorkspaceButton {
-                text: qsTr("Open in Obsidian")
-                enabled: !!pane.noteRevision
-                onClicked: Qt.openUrlExternally("obsidian://open?path=" + encodeURIComponent(pane.vaultPath + "/" + pane.activeNote))
-            }
-            WorkspaceButton {
-                text: pane.pins.includes(pane.activeNote) ? qsTr("Unpin") : qsTr("Pin")
-                enabled: !!pane.noteRevision && !pane.busy
-                onClicked: pane.togglePin()
-            }
-            WorkspaceButton {
-                text: "Save note"
-                enabled: pane.dirty && !!pane.noteRevision && !pane.busy
-                onClicked: pane.saveNote()
-            }
-            WorkspaceButton {
-                text: "Discard edits"
-                visible: pane.dirty
-                enabled: !pane.busy
-                onClicked: discardDialog.open()
+                placeholderText: qsTr("Empty note")
             }
         }
         Dialog {
             id: discardDialog
-            title: "Discard unsaved note changes?"
+            parent: Overlay.overlay
+            anchors.centerIn: parent
+            title: qsTr("Discard unsaved note changes?")
             modal: true
             standardButtons: Dialog.Yes | Dialog.No
             onAccepted: preview.text = pane.savedText
-        }
-        WorkspaceButton {
-            text: qsTr("New note")
-            enabled: !pane.busy && pane.configured && !pane.dirty
-            onClicked: createDialog.open()
         }
     }
     Dialog {

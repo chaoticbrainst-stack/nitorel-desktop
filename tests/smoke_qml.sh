@@ -15,6 +15,7 @@ printf '# Fixture note\n\nA note for the workspace smoke test.\n' > "$scratch/va
 printf '# Daily note\n\n- [ ] Review today\n' > "$scratch/vault/Daily/$(date +%F).md"
 export NITOREL_FIXTURE_DAY="$(date +%F)"
 export NITOREL_FIXTURE_DUMP="$scratch/dump-capture.json"
+export NITOREL_FIXTURE_HABIT="$scratch/habit-checked"
 export NITOREL_SCREENSHOT_PATH="${1:-}"
 if [[ -n "$NITOREL_SCREENSHOT_PATH" ]]; then
   NITOREL_SCREENSHOT_PATH="$(realpath -m -- "$NITOREL_SCREENSHOT_PATH")"
@@ -38,7 +39,7 @@ elif script == "tasks.py" and operation == "list":
                       {"id": "2", "title": "Prepare afternoon notes", "due": day+"T15:30:00", "projectId": "design", "priority": 1}],
             "projects": [{"id": "design", "name": "Product"}], "capabilities": {"create": True, "undo": True}}
 elif script == "nitorel_mcp.py" and operation == "account":
-    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True, "dumpRead": True, "dumpWrite": True}}}
+    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True, "habitWrite": True, "dumpRead": True, "dumpWrite": True}}}
 elif script == "nitorel_mcp.py" and operation == "dump-list":
     import time
     name = json.loads(sys.stdin.read() or "{}").get("list", "")
@@ -57,7 +58,12 @@ elif script == "nitorel_mcp.py" and operation == "dump-capture":
         json.dump(payload, saved)
     data = {"data": {"id": "new", "operation_id": payload["operationId"], "list": payload["list"]}}
 elif script == "nitorel_mcp.py" and operation == "habits":
-    data = {"data": {"date": day, "habits": [{"id": "habit", "name": "Read", "progress": 10, "target": 20, "complete": False}]}}
+    done = os.path.exists(os.environ["NITOREL_FIXTURE_HABIT"])
+    data = {"data": {"date": day, "habits": [{"id": "habit", "name": "Read", "progress": 20 if done else 10, "target": 20, "complete": done}]}}
+elif script == "nitorel_mcp.py" and operation == "habit-check-in":
+    payload = json.loads(sys.stdin.read())
+    open(os.environ["NITOREL_FIXTURE_HABIT"], "w").close()
+    data = {"data": {"operation_id": payload["operationId"]}}
 elif script == "hermes.py" and operation == "list":
     data = {"sessions": []}
 else:

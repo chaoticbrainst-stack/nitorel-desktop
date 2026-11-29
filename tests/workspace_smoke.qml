@@ -93,9 +93,19 @@ ShellRoot {
                 step++
                 return
             }
-            if (!dump.notes.some(note => note.id === "new") && attempts++ < 30) return
-            if (!check(dump.selectedList === "Work" && dump.notes[0].id === "new", "Dump list refreshed after capture: " + dump.detail) ||
-                !check(dump.draft === "", "Dump draft cleared after acknowledged save")) return
+            const habit = panel.panels.find(pane => pane.panelKey === "habit")
+            if (step === 6) {
+                if (!dump.notes.some(note => note.id === "new") && attempts++ < 30) return
+                if (!check(dump.selectedList === "Work" && dump.notes[0].id === "new", "Dump list refreshed after capture: " + dump.detail) ||
+                    !check(dump.draft === "", "Dump draft cleared after acknowledged save") ||
+                    !check(habit.habits.length === 1 && !habit.busy, "Habit loaded before check-in")) return
+                habit.change(habit.habits[0], 20)
+                attempts = 0
+                step++
+                return
+            }
+            if (!(habit.habits[0]?.complete === true) && attempts++ < 30) return
+            if (!check(habit.habits[0].complete === true && habit.doneCount === 1, "Habit check-in acknowledged and refreshed: " + habit.detail)) return
             running = false
             function finish() {
                 panel.close()

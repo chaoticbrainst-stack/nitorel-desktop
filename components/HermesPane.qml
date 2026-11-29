@@ -161,8 +161,10 @@ PanelFrame {
 
     ColumnLayout {
         anchors.fill: parent
+        spacing: 6
         RowLayout {
             Layout.fillWidth: true
+            spacing: 4
             WorkspaceSelect {
                 Layout.fillWidth: true
                 model: pane.sessions
@@ -178,12 +180,17 @@ PanelFrame {
                 }
             }
             WorkspaceButton {
-                text: qsTr("New")
+                text: qsTr("New chat")
                 enabled: pane.connected && !pane.busy
                 onClicked: client.request("new", {})
             }
             WorkspaceButton {
-                text: qsTr("Refresh")
+                subtle: true
+                text: "↻"
+                font.pixelSize: 14
+                Accessible.name: qsTr("Refresh chats")
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Refresh")
                 enabled: !pane.busy
                 onClicked: pane.refresh()
             }
@@ -195,85 +202,146 @@ PanelFrame {
             model: pane.messages
             clip: true
             spacing: 8
+            boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
-            delegate: Column {
-                width: ListView.view.width
+            onCountChanged: Qt.callLater(positionViewAtEnd)
+            delegate: Item {
+                id: message
                 required property var modelData
-                Label {
-                    text: modelData.role === "user" ? qsTr("You") : qsTr("Hermes")
-                    color: pane.muted
-                }
-                TextEdit {
-                    width: parent.width
-                    color: pane.foreground
-                    text: modelData.role === "assistant" ? pane.cleanMarkdown(modelData.content) : modelData.content
-                    textFormat: modelData.role === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.Wrap
+                readonly property bool mine: modelData.role === "user"
+                width: ListView.view.width
+                implicitHeight: bubble.height
+                Rectangle {
+                    id: bubble
+                    anchors.right: message.mine ? parent.right : undefined
+                    anchors.left: message.mine ? undefined : parent.left
+                    width: Math.min(message.width * (message.mine ? 0.85 : 1), body.implicitWidth + 24)
+                    height: body.implicitHeight + 16
+                    radius: 10
+                    color: message.mine ? Qt.alpha(pane.accent, 0.16) : pane.elevated
+                    TextEdit {
+                        id: body
+                        x: 12
+                        y: 8
+                        width: Math.min(implicitWidth, message.width * (message.mine ? 0.85 : 1) - 24)
+                        color: pane.foreground
+                        font.pixelSize: 13
+                        text: message.mine ? message.modelData.content : pane.cleanMarkdown(message.modelData.content)
+                        textFormat: message.mine ? TextEdit.PlainText : TextEdit.MarkdownText
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.Wrap
+                    }
                 }
             }
-            footer: TextEdit {
+            footer: Item {
                 width: timeline.width
-                visible: pane.streamText.length > 0
-                text: pane.cleanMarkdown(pane.streamText)
-                textFormat: TextEdit.MarkdownText
-                readOnly: true
-                selectByMouse: true
-                color: pane.foreground
-                wrapMode: TextEdit.Wrap
-                onTextChanged: Qt.callLater(timeline.positionViewAtEnd)
+                height: pane.streamText.length > 0 ? streamBubble.height + 8 : pane.streaming ? 28 : 0
+                Rectangle {
+                    id: streamBubble
+                    visible: pane.streamText.length > 0
+                    y: 8
+                    width: Math.min(timeline.width, stream.implicitWidth + 24)
+                    height: stream.implicitHeight + 16
+                    radius: 10
+                    color: pane.elevated
+                    TextEdit {
+                        id: stream
+                        x: 12
+                        y: 8
+                        width: Math.min(implicitWidth, timeline.width - 24)
+                        text: pane.cleanMarkdown(pane.streamText)
+                        textFormat: TextEdit.MarkdownText
+                        readOnly: true
+                        selectByMouse: true
+                        color: pane.foreground
+                        font.pixelSize: 13
+                        wrapMode: TextEdit.Wrap
+                        onTextChanged: Qt.callLater(timeline.positionViewAtEnd)
+                    }
+                }
+                Text {
+                    visible: pane.streaming && pane.streamText.length === 0
+                    y: 10
+                    text: qsTr("Hermes is typing…")
+                    color: pane.muted
+                    font.pixelSize: 11
+                    font.italic: true
+                }
+            }
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 24
+                visible: pane.messages.length === 0 && !pane.streaming
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: pane.connected ? qsTr("Select a chat or send a message to start one.") : qsTr("Connect the Hermes gateway in Settings.")
+                color: pane.muted
+                font.pixelSize: 12
             }
         }
-        Label {
-            visible: pane.connected && pane.messages.length === 0 && !pane.streaming
-            text: qsTr("Select a chat or send a message to start one.")
-            color: pane.muted
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-        }
-        Label {
+        Text {
             text: pane.toolStatus
             visible: text !== ""
             color: pane.muted
+            font.pixelSize: 11
             textFormat: Text.PlainText
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
-        ScrollView {
+        RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 60
-            WorkspaceEditor {
-                id: composer
-                placeholderText: pane.connected ? qsTr("Message Hermes") : qsTr("Connect Hermes in Settings")
-                textFormat: TextEdit.PlainText
-                wrapMode: TextEdit.Wrap
-                Keys.onPressed: event => {
-                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                        pane.submit();
-                        event.accepted = true;
+            spacing: 4
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: composer.activeFocus || composer.text.length > 0 ? 72 : 34
+                Behavior on Layout.preferredHeight {
+                    NumberAnimation {
+                        duration: 120
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                WorkspaceEditor {
+                    id: composer
+                    placeholderText: pane.connected ? qsTr("Message Hermes  ·  Ctrl+Enter sends") : qsTr("Connect Hermes in Settings")
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    font.pixelSize: 12
+                    Keys.onPressed: event => {
+                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                            pane.submit();
+                            event.accepted = true;
+                        }
                     }
                 }
             }
-        }
-        RowLayout {
-            WorkspaceButton {
-                text: qsTr("Send")
-                enabled: pane.connected && !pane.busy && composer.text.trim().length > 0
-                onClicked: pane.submit()
-            }
-            WorkspaceButton {
-                text: qsTr("Review approval")
-                visible: !!pane.approval
-                onClicked: review.open()
-            }
-            WorkspaceButton {
-                text: qsTr("Stop")
-                visible: pane.streaming && pane.runId !== ""
-                enabled: !stopClient.busy
-                onClicked: stopClient.request("stop", {
-                    id: pane.runId
-                })
+            ColumnLayout {
+                Layout.alignment: Qt.AlignBottom
+                spacing: 4
+                WorkspaceButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Review")
+                    visible: !!pane.approval
+                    onClicked: review.open()
+                }
+                WorkspaceButton {
+                    Layout.fillWidth: true
+                    danger: true
+                    text: qsTr("Stop")
+                    visible: pane.streaming && pane.runId !== ""
+                    enabled: !stopClient.busy
+                    onClicked: stopClient.request("stop", {
+                        id: pane.runId
+                    })
+                }
+                WorkspaceButton {
+                    Layout.fillWidth: true
+                    primary: true
+                    text: qsTr("Send")
+                    implicitHeight: 34
+                    enabled: pane.connected && !pane.busy && composer.text.trim().length > 0
+                    onClicked: pane.submit()
+                }
             }
         }
     }
