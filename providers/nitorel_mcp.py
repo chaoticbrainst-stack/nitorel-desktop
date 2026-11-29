@@ -104,7 +104,7 @@ def call(token, name, args):
         raise ValueError("Missing structured MCP response")
     return data
 
-SCOPES = {"habit": "habit:write", "dump": "dump:write"}
+SCOPES = {"habit": ("habit:write",), "dump": ("dump:read", "dump:write")}
 
 
 def account_details(session, token, account):
@@ -114,10 +114,10 @@ def account_details(session, token, account):
     return {**account, "capabilities": {
         "habitRead": "list_habits" in supported,
         "habitWriteOffered": "check_in_habit" in supported,
-        "habitWrite": "check_in_habit" in supported and SCOPES["habit"] in granted,
-        "dumpRead": "get_dump_inbox" in supported,
+        "habitWrite": "check_in_habit" in supported and "habit:write" in granted,
+        "dumpRead": "get_dump_inbox" in supported and "dump:read" in granted,
         "dumpWriteOffered": "capture_dump_note" in supported,
-        "dumpWrite": "capture_dump_note" in supported and SCOPES["dump"] in granted,
+        "dumpWrite": "capture_dump_note" in supported and "dump:write" in granted,
     }}
 
 
@@ -147,8 +147,8 @@ def login(extra_scopes=()):
         registration = http(m["registration_endpoint"],{"client_name":"Nitorel Desktop","redirect_uris":[redirect],"token_endpoint_auth_method":"none","grant_types":["authorization_code","refresh_token"],"response_types":["code"]})
         client = registration["client_id"]
         scope = "openid profile email offline_access"
-    if extra_scopes:
-        scope += " " + " ".join(sorted(extra_scopes))
+        requested_scopes = set(extra_scopes)
+        scope += " " + " ".join(sorted(requested_scopes)) if requested_scopes else ""
         q = {"client_id":client,"redirect_uri":redirect,"response_type":"code","scope":scope,"state":state,"code_challenge":challenge,"code_challenge_method":"S256","prompt":"consent"}
         subprocess.Popen(["xdg-open",m["authorization_endpoint"]+"?"+urllib.parse.urlencode(q)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         end = time.monotonic()+180
@@ -187,8 +187,8 @@ def active_session():
         return _active_session()
 
 
-def require_scope(session, service):
-    if SCOPES[service] not in (session.get("scope") or "").split():
+def require_scope(session, scope):
+    if scope not in (session.get("scope") or "").split():
         raise McpFailure("Authorize this Nitorel write permission in Settings")
 
 
@@ -206,8 +206,8 @@ def operation(op, payload):
         if payload["service"] not in SCOPES:
             raise ValueError("Invalid permission")
         old = active_session()
-        scopes = set(SCOPES.values()).intersection((old.get("scope") or "").split())
-        return login(scopes | {SCOPES[payload["service"]]})
+        scopes = {scope for service_scopes in SCOPES.values() for scope in service_scopes}.intersection((old.get("scope") or "").split())
+        return login(scopes | set(SCOPES[payload["service"]]))
     if op == "disconnect":
         with credential_lock("nitorel-mcp"):
             if secret("lookup"):
@@ -220,10 +220,25 @@ def operation(op, payload):
     if op in {"habits", "habit-check-in"}:
         day = date.fromisoformat(payload["date"]).isoformat()
         if op == "habit-check-in":
-            require_scope(session, "habit")
+            require_scope(session, "habit:write")
+            current = call(token, "list_habits", {"date": day})
+            if current.get("date") != day or not isinstance(current.get("habits"), list):
+                raise ValueError("Invalid Habit response")
+            habit = next((item for item in current["habits"] if item.get("id") == payload["habitId"]), None)
+            if not isinstance(habit, dict) or type(habit.get("progress")) not in (int, float) or type(habit.get("target")) not in (int, float):
+                raise McpFailure("Habit is not available for the selected day")
+            requested = payload.get("value")
+            if type(requested) not in (int, float) or not 0 <= requested <= habit["target"]:
+                raise ValueError("Invalid Habit progress")
+            if requested == habit["progress"]:
+                raise McpFailure("Habit progress is already at that value")
+            action = "undo" if requested < habit["progress"] else "complete"
+            arguments = {"date": day, "habit_id": payload["habitId"], "action": action,
+                         "expected_progress": habit["progress"], "operation_id": operation_key(payload)}
+            if action == "complete" and habit.get("duration"):
+                arguments["minutes"] = min(1440, requested - habit["progress"])
             result = call(token, "check_in_habit", {
-                "date": day, "habit_id": payload["habitId"], "value": payload["value"],
-                "operation_id": operation_key(payload),
+                **arguments,
             })
             if result.get("operation_id") != payload["operationId"]:
                 raise McpFailure("Habit write was not acknowledged")
@@ -233,12 +248,14 @@ def operation(op, payload):
             raise ValueError("Invalid Habit response")
         return data
     if op == "dump-list":
+        if "dump:read" not in (session.get("scope") or "").split():
+            raise McpFailure("Authorize Nitorel Dump read access in Settings")
         data = call(token, "get_dump_inbox", {})
         if not isinstance(data.get("items"), list) or type(data.get("count")) is not int:
             raise ValueError("Invalid Dump response")
         return data
     if op == "dump-capture":
-        require_scope(session, "dump")
+        require_scope(session, "dump:write")
         body = payload["text"].strip()
         if not 1 <= len(body) <= 2000:
             raise ValueError("Capture must contain 1–2,000 characters")

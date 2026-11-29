@@ -135,7 +135,7 @@ PanelFrame {
                     text: modelData.complete ? qsTr("Undo") : qsTr("Check in")
                     visible: pane.account.capabilities.habitWrite === true
                     enabled: !pane.busy
-                    onClicked: pane.change(modelData, modelData.complete ? 0 : modelData.target)
+                    onClicked: pane.change(modelData, modelData.complete ? Math.max(0, modelData.progress - 1) : modelData.target)
                 }
                 WorkspaceButton {
                     text: qsTr("Progress")
