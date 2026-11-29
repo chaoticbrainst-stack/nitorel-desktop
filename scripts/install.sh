@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+id=com.nitorel.desktop
+dest="$HOME/.config/omarchy/plugins/$id"
+for cmd in omarchy-plugin-enable omarchy-plugin-disable omarchy-shell omarchy-restart-shell python3; do
+  command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }
+done
+for f in manifest.json Panel.qml WorkspaceTile.qml; do
+  test -f "$src/$f" || { echo "Missing $f" >&2; exit 1; }
+done
+python3 - "$src/manifest.json" <<'PY'
+import json,sys
+m=json.load(open(sys.argv[1]))
+assert m["id"]=="com.nitorel.desktop"
+assert m["entryPoints"]["panel"]=="Panel.qml"
+PY
+if [[ -L "$dest" ]]; then echo "Refusing symlink destination" >&2; exit 1; fi
+mkdir -p "$(dirname "$dest")"
+if [[ -e "$dest" ]]; then
+  [[ -d "$dest" ]] || exit 1
+  backup="$(mktemp -d "$HOME/.config/omarchy/nitorel-backup.XXXXXXXX")"
+  cp -a "$dest/." "$backup/"
+  echo "Backup: $backup"
+  omarchy-plugin-disable "$id"
+fi
+mkdir -p "$dest"
+install -m 644 "$src/manifest.json" "$src/Panel.qml" "$src/WorkspaceTile.qml" "$dest/"
+omarchy-restart-shell
+for attempt in {1..15}; do
+  if omarchy-shell shell rescanPlugins && omarchy-plugin-enable "$id"; then
+    echo "Installed. Switch to desired workspace manually, then run:"
+    echo "omarchy-shell shell summon $id '{}'"
+    exit 0
+  fi
+  sleep 1
+done
+echo "Plugin activation not confirmed. Run scripts/diagnose.sh." >&2
+exit 1
