@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import "components" as UI
 
 Item {
     id: root
@@ -34,7 +35,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: "nitorel."; color: "#e3e6e7"; font.pixelSize: 26; font.bold: true }
-                Text { text: "Desktop / Native P0"; color: "#a0a9af"; font.pixelSize: 14 }
+                Text { text: "Desktop / Native P2"; color: "#a0a9af"; font.pixelSize: 14 }
                 Item { Layout.fillWidth: true }
                 Rectangle {
                     implicitWidth: 88; implicitHeight: 32; radius: 5; color: "#30363a"
@@ -52,24 +53,24 @@ Item {
                     Layout.preferredWidth: 26
                     WorkspaceTile { caption: "Tasks"; detail: "Provider not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                     WorkspaceTile { caption: "Habit"; detail: "Integration pending"; Layout.fillWidth: true; Layout.fillHeight: true }
-                    WorkspaceTile { caption: "Dump"; detail: "Integration pending"; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UI.CapturePane { caption: "Dump"; detail: "Draft preview — provider not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 42
                     WorkspaceTile { caption: "Planner"; detail: "Day / Week / Month"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 3 }
-                    WorkspaceTile { caption: "Daily note"; detail: "Vault not connected"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 1 }
+                    UI.CapturePane { caption: "Daily note"; detail: "Draft preview — vault not connected"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 1 }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 32
                     WorkspaceTile { caption: "Obsidian"; detail: "Vault not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
-                    WorkspaceTile { caption: "Hermes"; detail: "Agent gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "P0 • Native window lifecycle test • No provider requests"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "P2 • Native editing preview • No provider requests"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
