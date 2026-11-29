@@ -13,6 +13,7 @@ Item {
     property bool opened: false
     function open(payloadJson) {
         opened = true
+        taskPane.refresh()
         console.info("Nitorel P0: open")
     }
     function close() {
@@ -51,7 +52,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 26
-                    UI.TasksPane { caption: "Tasks / TickTick"; detail: "Refresh to load tasks"; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UI.TasksPane { id: taskPane; caption: "Tasks / TickTick"; detail: "Refresh to load tasks"; Layout.fillWidth: true; Layout.fillHeight: true }
                     WorkspaceTile { caption: "Habit"; detail: "Integration pending"; Layout.fillWidth: true; Layout.fillHeight: true }
                     UI.CapturePane { caption: "Dump"; detail: "Draft preview — provider not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
@@ -59,7 +60,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 42
-                    WorkspaceTile { caption: "Planner"; detail: "Day / Week / Month"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 3 }
+                    UI.PlannerPane { caption: "Planner"; tasks: taskPane.tasks; loaded: taskPane.updated !== ""; stale: taskPane.stale; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 3 }
                     UI.CapturePane { caption: "Daily note"; detail: "Draft preview — vault not connected"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 1 }
                 }
                 ColumnLayout {
@@ -70,7 +71,7 @@ Item {
                     UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "P2 • Local vault and TickTick read preview"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "P3 • TickTick tasks and planner · Read-only"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
