@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# P1: opt-in runtime rule, no persistent Hyprland edits.
+set -euo pipefail
+ws="${1:-9}"
+[[ "$ws" =~ ^[1-9][0-9]?$ ]] || { echo "Workspace must be 1–99" >&2; exit 2; }
+command -v hyprctl >/dev/null
+command -v jq >/dev/null
+command -v omarchy-shell >/dev/null
+rule="hl.window_rule({ name = \"nitorel-desktop-workspace\", match = { initial_title = \"^Nitorel Desktop$\" }, workspace = \"$ws silent\", float = false })"
+result="$(hyprctl eval "$rule")"
+[[ "$result" == ok ]] || { printf '%s\n' "$result" >&2; exit 1; }
+count="$(hyprctl clients -j | jq '[.[] | select(.title == "Nitorel Desktop")] | length')"
+if (( count > 0 )); then
+  if ! hyprctl clients -j | jq -e --argjson ws "$ws" '[.[] | select(.title == "Nitorel Desktop")] | length == 1 and all(.[]; .workspace.id == $ws)' >/dev/null; then
+    echo "Existing Nitorel window is on another workspace or duplicated. Close it first, then retry." >&2
+    exit 1
+  fi
+else
+  omarchy-shell shell summon com.nitorel.desktop '{}'
+fi
+for i in {1..20}; do
+  if hyprctl clients -j | jq -e --argjson ws "$ws" '[.[] | select(.title == "Nitorel Desktop")] | length == 1 and all(.[]; .workspace.id == $ws and .floating == false)' >/dev/null; then
+    echo "Verified: one tiled Nitorel window on workspace $ws"
+    exit 0
+  fi
+  sleep .5
+done
+echo "Workspace verification failed; inspect scripts/diagnose.sh" >&2
+exit 1
