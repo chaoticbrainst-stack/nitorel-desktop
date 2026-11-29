@@ -5,11 +5,42 @@ import QtQuick.Layouts
 PanelFrame {
     id: pane
     property var tasks: []
+    property var nitorelEntries: []
+    property bool nitorelConnected: false
+    property bool nitorelLoaded: false
+    property bool nitorelStale: false
+    property string nitorelFrom: ""
+    property string nitorelTo: ""
+    property string visibleFrom: rangeKeys()[0]
+    property string visibleTo: rangeKeys()[1]
+    signal rangeRequested(string from, string to)
+    onVisibleFromChanged: rangeDebounce.restart()
+    onVisibleToChanged: rangeDebounce.restart()
+    Timer { id: rangeDebounce; interval: 150; onTriggered: pane.rangeRequested(pane.visibleFrom,pane.visibleTo) }
+    function rangeKeys() {
+        let d = new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate(),12)
+        if (mode === "Month") d.setDate(1)
+        if (mode !== "Day") d.setDate(d.getDate()-(d.getDay()+6)%7)
+        let end = new Date(d)
+        end.setDate(end.getDate()+(mode === "Month" ? 41 : mode === "Week" ? 6 : 0))
+        return [key(d),key(end)]
+    }
+    function itemsFor(dateKey) {
+        let items = tasks.filter(t => dueKey(t) === dateKey).map(t => {
+            let d = new Date(t.due)
+            let time = !isNaN(d.getTime()) && t.due.length > 10 ? Qt.formatTime(d,"HH:mm") : ""
+            return {title:t.title, source:"TickTick", time:time, completed:false}
+        })
+        if (nitorelConnected && nitorelLoaded && dateKey >= nitorelFrom && dateKey <= nitorelTo) {
+            items = items.concat(nitorelEntries.filter(e => e.date === dateKey).map(e => ({title:e.title,source:"Nitorel",time:e.time || "",completed:!!e.completed})))
+        }
+        return items.sort((a,b)=>(a.time || "").localeCompare(b.time || ""))
+    }
     property bool loaded: false
     property bool stale: false
     property string mode: "Day"
     property date cursor: new Date()
-    detail: !loaded ? "Refresh TickTick to load dates" : stale ? "Last loaded tasks · may be stale" : "TickTick · dated tasks only"
+    detail: (loaded ? (stale ? "TickTick stale" : "TickTick") : "TickTick not loaded") + " · " + (!nitorelConnected ? "Nitorel disconnected" : nitorelStale ? "Nitorel stale" : nitorelLoaded && nitorelFrom <= visibleFrom && nitorelTo >= visibleTo ? "Nitorel loaded" : "Nitorel loading / not loaded")
     function key(d) {
         return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0")
     }
@@ -30,7 +61,7 @@ PanelFrame {
         let result = []
         for (let i=0; i<count; i++) {
             let date = new Date(d)
-            result.push({day: date, dateKey: key(date), items: tasks.filter(t => dueKey(t) === key(date))})
+            result.push({day: date, dateKey: key(date), items: itemsFor(key(date))})
             d.setDate(d.getDate()+1)
         }
         return result
@@ -97,11 +128,11 @@ PanelFrame {
                                     width: parent.width
                                     height: label.implicitHeight+12
                                     radius: 3
-                                    color: "#34443e"
-                                    Text { id: label; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.title; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: pane.foreground; font.pixelSize: 12 }
+                                    color: modelData.source === "Nitorel" ? "#303d55" : "#34443e"
+                                    Text { id: label; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 6; anchors.verticalCenter: parent.verticalCenter; text: (modelData.time ? modelData.time + " · " : "") + modelData.title + " [" + modelData.source + "]"; font.strikeout: modelData.completed; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: pane.foreground; font.pixelSize: 12 }
                                 }
                             }
-                            Text { visible: cell.modelData.items.length === 0; width: parent.width; text: "No dated tasks"; color: pane.muted; wrapMode: Text.Wrap; font.pixelSize: 11 }
+                            Text { visible: cell.modelData.items.length === 0; width: parent.width; text: "No loaded entries"; color: pane.muted; wrapMode: Text.Wrap; font.pixelSize: 11 }
                         }
                     }
                 }
