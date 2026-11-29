@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.3.0 · Unreleased
+## 0.4.0 · Unreleased
+
+- Nitorel-focused module set: TickTick, Google and iCloud calendars, Nitorel Planner, Habit, Dump, Marks and a daily note.
+- Added Nitorel Marks: inbox, read later, favorites, collections and search; add a link to the inbox; mark items done, read or read later.
+- The daily note is now stored in Nitorel Marks, one note per day in the Marks inbox. You can open earlier days. If the note changes in Marks while a draft is open, the draft is kept and you choose which copy to keep.
+- Added Nitorel Planner: the next seven days from day.nitorel.com, read-only.
+- Removed Obsidian, Todoist and Hermes. Saved layouts from earlier versions are adapted automatically.
+- Requires the Nitorel Marks MCP tools and `marks:read` / `marks:write` permissions on the server; Settings › Nitorel offers the authorization once they are available.
+
+## 0.3.0
 
 - Installs with `omarchy plugin add` from the repository root and adds an optional bar button that opens the workspace and switches to it. Right-click shows or hides the window. `scripts/workspace.sh --focus` gives the same action for a keybinding.
 - Follows the Omarchy language live through `i18n/` catalogs, with English and Turkish. Dates use the selected language's locale, counts use plural rules, and right-to-left languages mirror the layout.

@@ -6,12 +6,12 @@ import sys
 from pathlib import Path
 
 if __package__:
-    from .vault import atomic_write
+    from .common import atomic_write
 else:
-    from vault import atomic_write
+    from common import atomic_write
 
 
-MODULES = {"tasks", "calendar", "habit", "dump", "daily", "vault", "hermes"}
+MODULES = {"tasks", "calendar", "habit", "dump", "planner", "daily", "marks"}
 
 
 def layout_preferences(data):
@@ -49,7 +49,7 @@ def execute(op, payload):
     if op == "diagnose":
         import shutil
         import subprocess
-        tools = {name: shutil.which(name) is not None for name in ("quickshell", "hyprctl", "secret-tool", "ticktick", "hermes")}
+        tools = {name: shutil.which(name) is not None for name in ("quickshell", "hyprctl", "secret-tool", "ticktick")}
         try:
             result = subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, timeout=3)
             compositor = result.returncode == 0

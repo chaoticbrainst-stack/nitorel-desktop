@@ -2,16 +2,34 @@
 
 The desktop connects to `https://mcp.nitorel.com/mcp` using its own public OAuth client, a loopback callback, PKCE and explicit consent. The access token, refresh token and returned scopes are stored in Secret Service. Token refreshes are serialized locally.
 
-The desktop calls `tools/list` to show operations advertised by the connected environment. It uses `get_account` for the account and `list_habits` for daily progress. Existing Nitorel browser-session APIs keep their Origin and cookie checks.
+The desktop calls `tools/list` and enables each module only when its tools are advertised and, for writes, the matching scope was granted. Existing Nitorel browser-session APIs keep their Origin and cookie checks.
 
-## Desktop write contracts
+## Tools the desktop uses
 
-| Tool | Requirements | Receipt |
-| --- | --- | --- |
-| `check_in_habit` | Advertised tool and explicit `habit:write` scope. Inputs are `date`, `habit_id`, `value`, and `operation_id`. | A matching `operation_id` followed by a fresh read |
-| `get_dump_inbox` | Advertised tool and explicit `dump:read` scope. Optional inputs are `list` (empty selects the Inbox: notes without a `[[list]]` link) and `limit`. | `count` and `items` for the selected scope, plus the account's `lists` and `tags` |
-| `capture_dump_note` | Advertised tool and explicit `dump:write` scope. Inputs are `text`, `list`, `tags`, and `operation_id`. | A durable record ID and matching `operation_id` |
+| Module | Tool | Scope | Inputs | Result |
+| --- | --- | --- | --- | --- |
+| Account | `get_account` | sign-in | none | account name |
+| Habit | `list_habits` | sign-in | `date` | habits with `progress` and `target` |
+| Habit | `check_in_habit` | `habit:write` | `date`, `habit_id`, `action`, `expected_progress`, `operation_id` | matching `operation_id`, then a fresh read |
+| Dump | `get_dump_inbox` | `dump:read` | optional `list` (empty is the Inbox: notes without a `[[list]]` link) and `limit` | `count` and `items` for that scope, plus `lists` and `tags` |
+| Dump | `capture_dump_note` | `dump:write` | `text`, `list`, `tags`, `operation_id` | record `id` and matching `operation_id` |
+| Planner | `list_planner_entries` | sign-in | `from`, `to` (up to 62 days) | `entries` with `id`, `title`, `date`, `time`, `completed` |
+| Marks | `list_marks` | `marks:read` | `view` (`inbox`, `read_later`, `favorites`, `all`), optional `collection_id`, `query`, `limit` | `count`, `items`, `collections` |
+| Marks | `save_mark` | `marks:write` | `url`, optional `title`, `note`, `tags`, `collection_id`, `operation_id` | `id`, `operation_id`, `replayed`, `existing` (an existing URL moves to the inbox instead of duplicating) |
+| Marks | `update_mark` | `marks:write` | `id`, any of `inbox`, `read`, `read_later`, `favorite`, `archived`, `operation_id` | `id`, `operation_id`, `replayed` |
+| Daily note | `get_daily_note` | `marks:read` | `date` | `id`, `body`, `updatedAt` |
+| Daily note | `save_daily_note` | `marks:write` | `date`, `body`, `expected_updated_at`, `operation_id` | `status: "saved"` with the new `updatedAt`, or `status: "conflict"` with the Marks copy |
 
-These tool names and write inputs define the desktop contract pending server implementation. The available server revisions examined for this checkout did not establish that these tools and OAuth write permissions were live. A deployable implementation must verify scoped consent and the authenticated user in the Worker, maintain idempotency within that account, and reuse the existing Habit CAS and Dump CAS pointer and immutable snapshots. The desktop reports unavailable capabilities and refreshes from the provider after acknowledged writes.
+## Daily note in Marks
 
-Calendar uses Google Calendar and iCloud CalDAV independently of the Nitorel account.
+Each day's note is one Marks bookmark with the address `https://marks.nitorel.com/app?daily=YYYY-MM-DD`, the title `Günlük not · YYYY-MM-DD`, the tag `günlük` and the note text in the bookmark note. Every save puts it in the Marks inbox (Gelen Kutusu). Saves are compare-and-set on `updatedAt`: when the note changed in Marks after the desktop loaded it, the desktop keeps the draft and offers to take the Marks copy or save over it.
+
+## Server side
+
+- Auth Worker (`nitorel` repository): scopes `marks:read` and `marks:write` with consent text, and `/api/mcp/marks/{read,write}-context` that require the scope and recorded consent.
+- MCP Worker (`nitorel` repository): the five Marks tools above, forwarding the bearer through the `MARKS_SERVICE` binding to `nitorel-marks-api`.
+- Marks API Worker (`nitorelmarks` repository): bearer routes under `/api/marks/mcp/*` that check the scope with the auth context endpoint, write through the D1 revision check with retries, and record `operation_id` results for idempotent retries.
+
+Deploy order: auth Worker, then the Marks API Worker with its D1 migration, then the MCP Worker. The desktop shows each Marks feature only after the tools are advertised.
+
+Calendar uses Google Calendar and iCloud CalDAV independently of the Nitorel account. Tasks use the TickTick CLI.

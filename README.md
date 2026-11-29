@@ -1,17 +1,20 @@
 # Nitorel Desktop
 
-A keyboard-first personal workspace for [Omarchy](https://omarchy.org). Tasks, calendar, daily note, Obsidian notes, habits, quick capture and an AI chat share one tiled window on its own workspace. The Omarchy bar, theme and workspace switching stay as they are.
+A keyboard-first Nitorel workspace for [Omarchy](https://omarchy.org). TickTick tasks, your calendars, Nitorel Planner, habits, quick capture, Marks bookmarks and a daily note share one tiled window on its own workspace. The Omarchy bar, theme and workspace switching stay as they are.
 
 Every module is optional. Connect only what you use; the rest shows a **Set up** button that opens the right Settings page. Your data stays with the service or vault that owns it. Nitorel Desktop keeps local preferences and unsaved drafts only.
 
 | Module | Connects to |
 | --- | --- |
-| Tasks | TickTick (through its CLI) or Todoist (API token) |
+| Tasks | TickTick, through the TickTick CLI |
 | Calendar | Google Calendar and iCloud Calendar (CalDAV), with dated tasks as a separate layer |
-| Daily note | Today's note in your Obsidian vault, using your folder and filename format |
-| Obsidian | Search, preview and edit Markdown notes in your vault |
-| Habit and Dump | A [Nitorel](https://nitorel.com) account, for habit check-ins and quick capture into Dump lists |
-| Hermes | A local [Hermes](https://hermes-agent.nousresearch.com) gateway, for chats with streamed replies |
+| Planner | [Nitorel Planner](https://day.nitorel.com): the next seven days |
+| Habit | Nitorel Habit check-ins |
+| Dump | Quick capture into Nitorel Dump lists |
+| Marks | [Nitorel Marks](https://marks.nitorel.com) inbox, read later, favorites and collections; add a link in one step |
+| Daily note | One note per day, saved to your Marks inbox |
+
+Planner, Habit, Dump, Marks and the daily note use one [Nitorel](https://nitorel.com) account.
 
 The interface follows the language selected under **Setup › Language** in Omarchy, live. English and Turkish are included; other languages fall back to English and can be added as one JSON file each in `i18n/`.
 
@@ -34,17 +37,15 @@ Omarchy shows a trust prompt, validates the plugin and enables it. Update later 
 
 The window opens tiled on workspace 9 by default. Settings › Workspace changes the number and can start it at login.
 
-Inside the workspace: `Ctrl+K` command palette (configurable), `Ctrl+Shift+N` quick capture to Dump, `Ctrl+Shift+F` search notes, `Escape` back to all panels, `Ctrl+Enter` saves a capture or sends a message, `Ctrl+S` saves the open note. In Dump, `Alt+1…9` picks a list.
+Inside the workspace: `Ctrl+K` command palette (configurable), `Ctrl+Shift+N` quick capture to Dump, `Ctrl+Shift+F` search Marks, `Escape` back to all panels, `Ctrl+Enter` saves a capture or sends a message, `Ctrl+S` saves the daily note. In Dump, `Alt+1…9` picks a list.
 
 ## Connect providers
 
 Open **Settings** (or a panel's **Set up** button). On first launch a short setup walks through the same pages.
 
-- **TickTick** uses the TickTick CLI already signed in on this computer. **Todoist** takes an API token from Todoist › Settings › Integrations › Developer.
+- **TickTick** uses the TickTick CLI already signed in on this computer.
 - **Google Calendar** needs a Google OAuth *Desktop* client JSON and signs in through your browser. **iCloud Calendar** uses your Apple Account email and an [app-specific password](https://support.apple.com/en-us/102654); it needs the Python `icalendar` module.
-- **Nitorel** signs in through your browser. Habit check-ins and Dump captures ask for their own write permission.
-- **Obsidian** needs the vault folder, plus the daily note folder and filename format if you use daily notes.
-- **Hermes** uses the running gateway's loopback API port and key.
+- **Nitorel** signs in through your browser. Habit check-ins, Dump capture and Marks (including the daily note) each ask for their own permission.
 
 Tokens and passwords are stored in the Linux keyring (Secret Service). Network access goes only to the providers you connect, with timeouts and response size limits.
 

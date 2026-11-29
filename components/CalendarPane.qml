@@ -77,7 +77,7 @@ PanelFrame {
                     task: true,
                     start: task.due,
                     allDay: task.due.length === 10 || task.allDay,
-                    calendarName: taskProvider === "todoist" ? "Todoist" : "TickTick"
+                    calendarName: "TickTick"
                 }));
         return visibleEvents.concat(datedTasks).sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start));
     }

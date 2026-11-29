@@ -42,19 +42,6 @@ else
   printf 'BLOCKED: Hyprland session variables or hyprctl unavailable.\n'
 fi
 
-if command -v hermes >/dev/null; then
-  printf 'Hermes CLI: present (%s); this script does not invoke an agent or shell tool.\n' "$(command -v hermes)"
-  gateway="$(timeout 8 hermes gateway status 2>&1 || true)"
-  if grep -q 'User gateway service is stopped' <<<"$gateway"; then
-    printf 'BLOCKED: Hermes user gateway is stopped; service control is not attempted.\n'
-  elif grep -q 'User gateway service is running' <<<"$gateway" || systemctl --user is-active --quiet hermes-gateway.service; then
-    printf 'Hermes user gateway: running.\n'
-  else
-    printf 'BLOCKED: Hermes user gateway status is unavailable from this process session.\n'
-  fi
-else
-  printf 'Hermes CLI: unavailable in PATH.\n'
-fi
 if [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" ]]; then
   if [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
     printf 'Wayland socket exists; this acceptance run does not attach a UI to the user session.\n'

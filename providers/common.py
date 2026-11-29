@@ -2,6 +2,7 @@
 import fcntl
 import json
 import os
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 import subprocess
@@ -74,3 +75,19 @@ def credential_lock(service):
         yield
     finally:
         os.close(descriptor)
+
+
+def atomic_write(path, body, *, create=False):
+    fd, tmp = tempfile.mkstemp(prefix=".nitorel-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(body)
+            f.flush()
+            os.fsync(f.fileno())
+        if create:
+            os.link(tmp, path)
+        else:
+            os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)

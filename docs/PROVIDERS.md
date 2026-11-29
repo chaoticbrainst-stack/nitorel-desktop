@@ -1,4 +1,6 @@
-# Provider contracts (design, not implemented)
+# Provider contracts (original design)
+
+This is the original design note. The implemented Nitorel contract is in [MCP integration](MCP-INTEGRATION.md); Obsidian, Todoist and Hermes were removed in 0.4.0.
 
 Each adapter owns its authorization, normalization, error reporting and feature detection. UI state is independent of transport. No mock success in production.
 

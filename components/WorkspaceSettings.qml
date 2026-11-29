@@ -15,9 +15,6 @@ Dialog {
     property bool firstRun: false
     property int page: 0
     property string feedback: ""
-    property string vaultPath: ""
-    property string dailyFolder: ""
-    property string dailyFormat: "yyyy-MM-dd"
     property var nitorelCapabilities: ({})
     property var panelWeights: ({})
     property var preferences: ({})
@@ -30,9 +27,7 @@ Dialog {
     signal taskProviderSelected(string name)
     signal nitorelConnect
     signal nitorelDisconnect
-    signal vaultConfigure(string path, string folder, string format)
     signal calendarUpdated
-    signal hermesUpdated
     signal togglePanel(string key, bool visible)
     signal shortcutChangedByUser(string sequence)
     signal onboardingFinished
@@ -50,9 +45,6 @@ Dialog {
     title: firstRun ? strings.t("Set up Nitorel Desktop") : strings.t("Settings")
     onOpened: {
         feedback = "";
-        vaultInput.text = vaultPath;
-        dailyFolderInput.text = dailyFolder;
-        dailyFormatInput.text = dailyFormat;
         platform.request("get", {});
     }
     onClosed: if (firstRun) {
@@ -88,17 +80,11 @@ Dialog {
         id: credentials
         property string selectedProvider: ""
         onFinished: (operation, result) => {
-            settings.feedback = result.ok ? (operation === "disconnect" ? strings.t("Disconnected") : strings.t("Connection verified")) : result.error;
+            settings.feedback = result.ok ? (operation === "disconnect" ? strings.t("Disconnected") : strings.t("Connection verified")) : settings.strings.t(result.error);
             if (!result.ok)
                 return;
-            if (adapter === "tasks.py" && operation === "connect")
-                settings.taskProviderSelected("todoist");
-            if (adapter === "tasks.py" && operation === "disconnect" && settings.taskProvider === "todoist")
-                settings.taskProviderSelected("");
             if (adapter === "calendar_provider.py")
                 settings.calendarUpdated();
-            if (adapter === "hermes.py")
-                settings.hermesUpdated();
         }
     }
     function credentialAction(adapter, op, data, args) {
@@ -118,7 +104,7 @@ Dialog {
             currentIndex: settings.page
             onCurrentIndexChanged: settings.page = currentIndex
             Repeater {
-                model: [strings.t("Tasks"), strings.t("Calendar"), strings.t("Nitorel"), strings.t("Obsidian"), strings.t("Hermes"), strings.t("Workspace"), strings.t("Appearance"), strings.t("Data")]
+                model: [strings.t("Tasks"), strings.t("Calendar"), strings.t("Nitorel"), strings.t("Workspace"), strings.t("Appearance"), strings.t("Data")]
                 TabButton {
                     id: tab
                     required property string modelData
@@ -155,10 +141,6 @@ Dialog {
                         {
                             name: "TickTick",
                             id: "ticktick"
-                        },
-                        {
-                            name: "Todoist",
-                            id: "todoist"
                         }
                     ]
                     textRole: "name"
@@ -169,31 +151,8 @@ Dialog {
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: strings.t("TickTick uses the configured TickTick CLI on this computer. Todoist uses an API token from Settings → Integrations → Developer.")
+                    text: strings.t("TickTick uses the TickTick CLI signed in on this computer. Tasks stay in TickTick.")
                     wrapMode: Text.WordWrap
-                }
-                RowLayout {
-                    WorkspaceField {
-                        id: todoistToken
-                        Layout.fillWidth: true
-                        placeholderText: strings.t("Todoist API token")
-                        echoMode: TextInput.Password
-                    }
-                    WorkspaceButton {
-                        text: strings.t("Connect Todoist")
-                        enabled: !credentials.busy && todoistToken.text.length > 0
-                        onClicked: {
-                            settings.credentialAction("tasks.py", "connect", {
-                                token: todoistToken.text
-                            }, ["todoist", "connect"]);
-                            todoistToken.clear();
-                        }
-                    }
-                    WorkspaceButton {
-                        text: strings.t("Disconnect Todoist")
-                        enabled: !credentials.busy
-                        onClicked: settings.credentialAction("tasks.py", "disconnect", {}, ["todoist", "disconnect"])
-                    }
                 }
                 Item {
                     Layout.fillHeight: true
@@ -303,6 +262,19 @@ Dialog {
                     text: strings.t("Authorize Dump capture")
                     onClicked: settings.nitorelAuthorize("dump")
                 }
+                WorkspaceButton {
+                    visible: settings.nitorelCapabilities.marksOffered === true && !(settings.nitorelCapabilities.marksRead && settings.nitorelCapabilities.marksWrite)
+                    text: strings.t("Authorize Nitorel Marks")
+                    onClicked: settings.nitorelAuthorize("marks")
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: Qt.alpha(settings.palette.windowText, 0.7)
+                    text: strings.t("One Nitorel account powers Habit, Dump, Planner, Marks and the daily note, which is saved to your Marks inbox.")
+                }
                 RowLayout {
                     WorkspaceButton {
                         text: strings.t("Connect Nitorel")
@@ -311,93 +283,6 @@ Dialog {
                     WorkspaceButton {
                         text: strings.t("Disconnect")
                         onClicked: settings.nitorelDisconnect()
-                    }
-                }
-                Item {
-                    Layout.fillHeight: true
-                }
-            }
-
-            ColumnLayout {
-                Label {
-                    textFormat: Text.PlainText
-                    text: strings.t("Obsidian vault")
-                    font.bold: true
-                }
-                WorkspaceField {
-                    id: vaultInput
-                    Layout.fillWidth: true
-                    placeholderText: strings.t("Absolute vault folder")
-                }
-                WorkspaceField {
-                    id: dailyFolderInput
-                    Layout.fillWidth: true
-                    placeholderText: strings.t("Daily note folder, relative to the vault")
-                }
-                WorkspaceField {
-                    id: dailyFormatInput
-                    Layout.fillWidth: true
-                    placeholderText: "yyyy-MM-dd"
-                }
-                Label {
-                    textFormat: Text.PlainText
-                    text: strings.t("Date tokens: yyyy, MM, dd. Use filename characters and spaces.")
-                }
-                WorkspaceButton {
-                    text: strings.t("Save vault settings")
-                    enabled: vaultInput.text.trim().length > 0
-                    onClicked: settings.vaultConfigure(vaultInput.text, dailyFolderInput.text, dailyFormatInput.text)
-                }
-                Item {
-                    Layout.fillHeight: true
-                }
-            }
-
-            ColumnLayout {
-                Label {
-                    textFormat: Text.PlainText
-                    text: strings.t("Local Hermes gateway")
-                    font.bold: true
-                }
-                Label {
-                    textFormat: Text.PlainText
-                    Layout.fillWidth: true
-                    text: strings.t("Use the API port and key from your existing Hermes gateway. The key is stored in the Linux keyring.")
-                    wrapMode: Text.WordWrap
-                }
-                RowLayout {
-                    WorkspaceField {
-                        id: hermesPort
-                        text: "8642"
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        validator: IntValidator {
-                            bottom: 1
-                            top: 65535
-                        }
-                    }
-                    WorkspaceField {
-                        id: hermesKey
-                        Layout.fillWidth: true
-                        placeholderText: strings.t("Hermes gateway API key")
-                        echoMode: TextInput.Password
-                    }
-                }
-                RowLayout {
-                    WorkspaceButton {
-                        text: strings.t("Connect Hermes")
-                        enabled: !credentials.busy && hermesPort.acceptableInput && hermesKey.text.length > 0
-                        onClicked: {
-                            settings.credentialAction("hermes.py", "connect", {
-                                port: Number(hermesPort.text),
-                                key: hermesKey.text
-                            });
-                            hermesKey.clear();
-                        }
-                    }
-                    WorkspaceButton {
-                        text: strings.t("Disconnect")
-                        enabled: !credentials.busy
-                        onClicked: settings.credentialAction("hermes.py", "disconnect", {})
                     }
                 }
                 Item {

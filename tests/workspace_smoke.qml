@@ -21,9 +21,9 @@ ShellRoot {
         }
 
         onTriggered: {
-            const vault = panel.panels.find(pane => pane.panelKey === "vault")
-            const calendar = panel.panels.find(pane => pane.panelKey === "calendar")
-            const daily = panel.panels.find(pane => pane.panelKey === "daily")
+            const pane = key => panel.panels.find(item => item.panelKey === key)
+            const calendar = pane("calendar"), daily = pane("daily"), marks = pane("marks"), planner = pane("planner")
+            const dump = pane("dump"), habit = pane("habit")
             if (step === 0) {
                 openedAt = Date.now()
                 panel.open("")
@@ -31,38 +31,69 @@ ShellRoot {
                 return
             }
             if (step === 1) {
-                if ((!vault.notes.includes("Fixture.md") || !daily.loadedKey || !calendar.events.length) && attempts++ < 30) return
+                if ((!calendar.events.length || daily.loadedDay === "" || !marks.loaded || planner.loadedFrom === "") && attempts++ < 30) return
                 const capturing = Quickshell.env("NITOREL_SCREENSHOT_PATH") !== ""
-                if (!check(panel.onboardingVisible === !capturing, "first-run dialog and persisted skip")) return
-                if (!check(panel.panels.length === 7 && panel.panels.every(pane => pane.visible), "seven default panels") ||
-                    !check(vault.notes.includes("Fixture.md"), "real fixture vault read: " + vault.detail + " configured=" + vault.configured + " list=" + JSON.stringify(vault.notes)) ||
-                    !check(daily.notePath.startsWith("Daily/"), "daily note loaded") ||
-                    !check(calendar.events.length === 1, "calendar fixture loaded")) return
+                if (!check(panel.onboardingVisible === !capturing, "first-run dialog and persisted skip") ||
+                    !check(panel.panels.length === 7 && panel.panels.every(item => item.visible), "seven default panels") ||
+                    !check(JSON.stringify(panel.panelOrder) === '["tasks","habit","dump","calendar","planner","daily","marks"]', "module order") ||
+                    !check(calendar.events.length === 1, "calendar fixture loaded") ||
+                    !check(daily.draft.includes("Review the plan") && !daily.dirty, "daily note loaded from Marks: " + daily.detail) ||
+                    !check(marks.items.length === 2 && marks.items[0].title === "<b>Read</b> this article", "Marks inbox loaded as plain data: " + marks.detail) ||
+                    !check(marks.collections.length === 1, "Marks collections loaded") ||
+                    !check(planner.entries.length === 2 && planner.groups[0].items.length === 2, "Planner week loaded: " + planner.detail)) return
                 console.info("NITOREL_FIXTURE_DATA_READY_MS=" + (Date.now() - openedAt))
                 const previousRow = panel.rowFor("tasks")
                 panel.movePanel("tasks", 1)
                 if (!check(panel.rowFor("tasks") === previousRow + 1, "reorder panel")) return
                 panel.movePanel("tasks", -1)
                 panel.setPanelVisible("habit", false)
-                panel.focusedPanel = "vault"
-                if (!check(panel.panelVisible("vault") && !panel.panelVisible("calendar"), "focus single pane")) return
+                panel.focusedPanel = "marks"
+                if (!check(panel.panelVisible("marks") && !panel.panelVisible("calendar"), "focus single pane")) return
                 panel.focusedPanel = ""
                 if (!check(!panel.panelVisible("habit") && panel.panelVisible("calendar"), "restore layout")) return
                 panel.setPanelVisible("habit", true)
-                vault.openNote("Fixture.md")
+                marks.change(marks.items[0], { inbox: false })
                 attempts = 0
                 step++
                 return
             }
-            const dump = panel.panels.find(pane => pane.panelKey === "dump")
             if (step === 2) {
-                if ((!vault.noteRevision || !vault.savedText.includes("Fixture note")) && attempts++ < 15) return
-                if (!check(vault.savedText.includes("Fixture note"), "open fixture Markdown")) return
+                if (marks.items.some(item => item.id === "m1") && attempts++ < 30) return
+                if (!check(marks.items.length === 1 && marks.items[0].id === "m2", "Marks item leaves the inbox after Done")) return
+                marks.linkDraft = "nitorel.com/new"
+                marks.addUrl()
                 attempts = 0
                 step++
                 return
             }
             if (step === 3) {
+                if (!marks.items.some(item => item.id === "m3") && attempts++ < 30) return
+                if (!check(marks.items[0].url === "https://nitorel.com/new" && marks.linkDraft === "", "link added to the Marks inbox: " + marks.detail)) return
+                daily.draft = "# Today\n\n- Saved from the desktop"
+                daily.save(false)
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 4) {
+                if ((daily.dirty || daily.savedAt === "") && attempts++ < 30) return
+                if (!check(!daily.dirty && daily.updatedAt === 2, "daily note saved to Marks: " + daily.detail)) return
+                daily.draft = "Edited elsewhere"
+                daily.save(false)
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 5) {
+                if (!daily.conflict && attempts++ < 30) return
+                if (!check(daily.conflict && daily.draft === "Edited elsewhere", "daily conflict keeps the draft")) return
+                daily.useMarksCopy()
+                if (!check(daily.draft === "Changed in Marks" && !daily.dirty && !daily.conflict, "daily conflict takes the Marks copy")) return
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 6) {
                 if (!dump.loaded && attempts++ < 30) return
                 if (!check(dump.selectedList === "" && dump.notes.length === 1 && dump.notes[0].id === "i1", "Dump inbox loaded: " + dump.detail) ||
                     !check(dump.lists.length === 10 && dump.lists[0] === "Work" && dump.lists[5] === "Öğren", "Dump list names loaded") ||
@@ -73,7 +104,7 @@ ShellRoot {
                 step++
                 return
             }
-            if (step === 4) {
+            if (step === 7) {
                 if (!(dump.loaded && dump.loadedList === "Work") && attempts++ < 30) return
                 if (!check(dump.notes.length === 1 && dump.notes[0].id === "w1", "Dump list notes loaded: " + dump.detail) ||
                     !check(dump.displayText(dump.notes[0].text) === "Ship release", "current list link hidden")) return
@@ -84,7 +115,7 @@ ShellRoot {
                 step++
                 return
             }
-            if (step === 5) {
+            if (step === 8) {
                 if (!(dump.loaded && dump.loadedList === "Work" && !dump.reading) && attempts++ < 30) return
                 if (!check(dump.selectedList === "Work" && dump.notes[0].id === "w1", "rapid list switch settles on latest list")) return
                 dump.draft = "Smoke capture"
@@ -93,8 +124,7 @@ ShellRoot {
                 step++
                 return
             }
-            const habit = panel.panels.find(pane => pane.panelKey === "habit")
-            if (step === 6) {
+            if (step === 9) {
                 if (!dump.notes.some(note => note.id === "new") && attempts++ < 30) return
                 if (!check(dump.selectedList === "Work" && dump.notes[0].id === "new", "Dump list refreshed after capture: " + dump.detail) ||
                     !check(dump.draft === "", "Dump draft cleared after acknowledged save") ||
@@ -118,7 +148,7 @@ ShellRoot {
                 finish()
                 return
             }
-            let surface = vault
+            let surface = marks
             while (surface && surface.objectName !== "nitorelWorkspace") surface = surface.parent
             if (!check(surface && surface.grabToImage(result => {
                 if (check(result.saveToFile(destination), "save native screenshot")) finish()

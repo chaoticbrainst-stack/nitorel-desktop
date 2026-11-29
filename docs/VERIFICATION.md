@@ -10,6 +10,13 @@ Baseline `e476386`. Work in `feat/desktop-product`. Related backend repositories
 - The installed TickTick CLI reported version 0.1.16. Its local help exposes description, parent task, recurrence, status and move operations.
 - The installed Hermes source was checked for session APIs, streamed events, cancellation and one-time approvals. The local gateway HTTP listener could not be probed from this sandbox. The gateway API flags checked in the local `.env` were absent.
 
+## 0.4.0 Nitorel module set
+
+- Modules: TickTick, Google and iCloud calendars, Nitorel Planner, Habit, Dump, Marks and the Marks daily note. Obsidian, Todoist and Hermes were removed; saved layouts are adapted to the new modules.
+- Provider tests cover Marks listing, saving, updates, the daily note round trip and conflict, and the bounded Planner range, each checking scope and input before any request.
+- The offscreen run covers Marks inbox loading with markup-shaped titles kept as data, Done removing an item from the inbox, adding a link, saving the daily note to Marks, keeping a draft on a Marks conflict and taking the Marks copy, and the Planner week. The fixture refuses any Nitorel operation it does not simulate, so the run never reaches the live service.
+- Live Planner reads were confirmed through the deployed `list_planner_entries` tool. Marks and daily note tools exist only on local branches of the `nitorel` and `nitorelmarks` repositories until they are deployed; see [MCP integration](MCP-INTEGRATION.md).
+
 ## 0.3.0 plugin readiness
 
 - `omarchy plugin validate` accepts the repository root with the `panel` and `bar-widget` entry points.
@@ -32,8 +39,7 @@ Three offscreen runs with fixture providers reached data-ready in 740–742 ms a
 | Calendar | Use a Google OAuth desktop client and an iCloud app-specific password for real discovery and CRUD. Verify event creation, recurrence expansion, permissions and server revisions. Existing shared or recurring CalDAV event editing is deferred to iCloud; recurring instances are read-only in this desktop build. |
 | Habit | The server source advertises `list_habits`. The write tool and scoped OAuth permission were not verified as deployed. Live check-in, undo and web parity require the server contract in [MCP integration](MCP-INTEGRATION.md). |
 | Dump | The deployed `get_dump_inbox` and `capture_dump_note` tools were read from the Dump Worker source: `list` selects a list, the Inbox holds notes without a list link, and captures are idempotent per `operation_id`. A live read returned HTTP 403 in one session and later worked on the user's machine. Verify capture into a list with a test account. |
-| Obsidian | The fixture suite exercised real file I/O. Validate filesystem watcher behavior with Obsidian and Obsidian Sync on the target session. |
-| Hermes | Connect to an enabled local authenticated gateway and exercise a real turn, session history, cancellation and a controlled approval. |
+| Marks | Deploy the auth, Marks API and MCP Worker changes, grant `marks:read` and `marks:write`, then verify listing, adding a link, inbox changes and the daily note against the Marks web app. |
 
 ## Provider references
 

@@ -19,7 +19,7 @@ Item {
     property bool opened: false
     readonly property bool onboardingVisible: workspaceSettings.opened && workspaceSettings.firstRun
     property string focusedPanel: ""
-    readonly property var panels: [taskPane, habitPane, dumpPane, calendarPane, dailyPane, vaultPane, hermesPane]
+    readonly property var panels: [taskPane, habitPane, dumpPane, calendarPane, plannerPane, dailyPane, marksPane]
 
     readonly property color appBackground: layoutState.theme === "light" ? "#f6f4ef" : layoutState.theme === "dark" ? "#1b1e22" : Commons.Color.background
     readonly property color appForeground: layoutState.theme === "light" ? "#292934" : layoutState.theme === "dark" ? "#e8e9ec" : Commons.Color.foreground
@@ -42,8 +42,17 @@ Item {
         layoutState.compact = values.compact;
         layoutState.fontSize = values.fontSize;
     }
-    readonly property var moduleGroups: [["tasks", "habit", "dump"], ["calendar", "daily"], ["vault", "hermes"]]
-    readonly property var panelOrder: JSON.parse(layoutState.order)
+    readonly property var moduleGroups: [["tasks", "habit", "dump"], ["calendar", "planner"], ["daily", "marks"]]
+    readonly property var moduleKeys: [].concat(...moduleGroups)
+    // Saved layouts from earlier versions may name removed modules or miss new ones.
+    readonly property var panelOrder: {
+        let saved = [];
+        try {
+            saved = JSON.parse(layoutState.order);
+        } catch (error) {}
+        const known = Array.isArray(saved) ? saved.filter(key => moduleKeys.includes(key)) : [];
+        return known.concat(moduleKeys.filter(key => !known.includes(key)));
+    }
     readonly property var panelWeights: JSON.parse(layoutState.weights)
     function rowFor(key) {
         const group = moduleGroups.find(group => group.includes(key));
@@ -88,7 +97,7 @@ Item {
         id: layoutState
         location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/nitorel-desktop-layout.ini"
         property string hidden: ""
-        property string order: '["tasks","habit","dump","calendar","daily","vault","hermes"]'
+        property string order: '["tasks","habit","dump","calendar","planner","daily","marks"]'
         property string weights: "{}"
         property bool onboarded: false
         property string theme: "system"
@@ -105,7 +114,6 @@ Item {
     function open(payloadJson) {
         opened = true;
         taskPane.refresh();
-        vaultPane.restore();
         if (!layoutState.onboarded)
             Qt.callLater(workspaceSettings.begin);
     }
@@ -135,8 +143,8 @@ Item {
             sequence: "Ctrl+Shift+F"
             enabled: root.opened
             onActivated: {
-                root.focusedPanel = "vault";
-                vaultPane.focusSearch();
+                root.focusedPanel = "marks";
+                marksPane.focusSearch();
             }
         }
         Shortcut {
@@ -167,9 +175,6 @@ Item {
             accountStatus: nitorelLink.message
             moduleList: root.panels
             panelVisible: root.panelVisible
-            vaultPath: vaultPane.vaultPath
-            dailyFolder: vaultPane.dailyFolder
-            dailyFormat: vaultPane.dailyFormat
             commandShortcut: layoutState.commandShortcut
             nitorelCapabilities: nitorelLink.capabilities
             preferences: root.preferences
@@ -193,9 +198,7 @@ Item {
             onTaskProviderSelected: name => layoutState.taskProvider = name
             onNitorelConnect: nitorelLink.request("connect", {})
             onNitorelDisconnect: nitorelLink.request("disconnect", {})
-            onVaultConfigure: (path, folder, format) => vaultPane.configure(path, folder, format)
             onCalendarUpdated: calendarPane.refresh()
-            onHermesUpdated: hermesPane.refresh()
             onTogglePanel: (key, visible) => root.setPanelVisible(key, visible)
             onShortcutChangedByUser: sequence => layoutState.commandShortcut = sequence
         }
@@ -224,16 +227,20 @@ Item {
                     label: strings.t("Go to today")
                 },
                 {
-                    id: "vault-search",
-                    label: strings.t("Search Obsidian notes")
+                    id: "marks-search",
+                    label: strings.t("Search Marks")
+                },
+                {
+                    id: "marks-add",
+                    label: strings.t("Add a link to the Marks inbox")
                 },
                 {
                     id: "open-daily",
                     label: strings.t("Open daily note")
                 },
                 {
-                    id: "message",
-                    label: strings.t("Message Hermes")
+                    id: "open-planner",
+                    label: strings.t("Open Planner")
                 },
                 {
                     id: "settings",
@@ -261,9 +268,9 @@ Item {
                     "create-event": "calendar",
                     "capture": "dump",
                     "today": "calendar",
-                    "vault-search": "vault",
-                    "open-daily": "daily",
-                    "message": "hermes"
+                    "marks-search": "marks",
+                    "marks-add": "marks",
+                    "open-daily": "daily"
                 };
                 if (key.startsWith("panel:"))
                     root.focusedPanel = key.slice(6);
@@ -277,12 +284,14 @@ Item {
                     dumpPane.focusDraft();
                 else if (key === "today")
                     calendarPane.cursor = new Date();
-                else if (key === "vault-search")
-                    vaultPane.focusSearch();
+                else if (key === "marks-search")
+                    marksPane.focusSearch();
+                else if (key === "marks-add")
+                    marksPane.focusAdd();
+                else if (key === "open-planner")
+                    Qt.openUrlExternally("https://day.nitorel.com");
                 else if (key === "open-daily")
                     dailyPane.openToday();
-                else if (key === "message")
-                    hermesPane.focusComposer();
                 else if (key === "settings" || key === "providers") {
                     if (key === "providers")
                         workspaceSettings.page = 0;
@@ -291,9 +300,9 @@ Item {
                     taskPane.refresh();
                     calendarPane.refresh();
                     nitorelLink.refresh();
-                    vaultPane.restore();
-                    if (root.panelVisible("hermes"))
-                        hermesPane.refresh();
+                    plannerPane.refresh();
+                    marksPane.refresh();
+                    dailyPane.load();
                 } else if (key === "overview")
                     root.focusedPanel = "";
             }
@@ -471,7 +480,7 @@ Item {
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
                             caption: strings.t("Tasks")
-                            provider: layoutState.taskProvider
+                            provider: layoutState.taskProvider === "ticktick" ? "ticktick" : ""
                             detail: strings.t("Refresh to load tasks")
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -526,7 +535,7 @@ Item {
                     GridLayout {
                         id: center
                         columns: 1
-                        visible: root.panelVisible("calendar") || root.panelVisible("daily")
+                        visible: root.panelVisible("calendar") || root.panelVisible("planner")
                         SplitView.minimumWidth: Math.min(230, columns.width / 3)
                         SplitView.fillWidth: true
                         UI.CalendarPane {
@@ -552,11 +561,38 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                         }
+                        UI.PlannerPane {
+                            id: plannerPane
+                            onSetupRequested: page => root.openSettings(page)
+                            panelKey: "planner"
+                            visible: root.panelVisible(panelKey)
+                            Layout.row: root.rowFor(panelKey)
+                            Layout.column: 0
+                            baseBackground: root.appBackground
+                            foreground: root.appForeground
+                            accent: root.appAccent
+                            inset: layoutState.compact ? 8 : 12
+                            rowSpacing: layoutState.compact ? 4 : 7
+                            headerSize: layoutState.fontSize
+                            Layout.preferredHeight: root.weightFor(panelKey)
+                            expanded: root.focusedPanel === panelKey
+                            onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
+                            caption: "Planner"
+                            account: nitorelLink
+                            active: root.opened && root.panelVisible(panelKey)
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                        }
+                    }
+                    GridLayout {
+                        id: right
+                        columns: 1
+                        visible: root.panelVisible("daily") || root.panelVisible("marks")
+                        SplitView.minimumWidth: Math.min(230, columns.width / 3)
+                        SplitView.preferredWidth: columns.width * 0.30
                         UI.DailyPane {
                             id: dailyPane
                             onSetupRequested: page => root.openSettings(page)
-                            needsSetup: vaultPane.settingsLoaded && !vaultPane.configured
-                            setupPage: 3
                             panelKey: "daily"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
@@ -571,25 +607,15 @@ Item {
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
                             caption: strings.t("Daily note")
-                            detail: strings.t("Load today from configured vault")
-                            vaultPath: vaultPane.configured ? vaultPane.vaultPath : ""
-                            dailyFolder: vaultPane.dailyFolder
-                            dailyFormat: vaultPane.dailyFormat
+                            account: nitorelLink
                             active: root.opened && root.panelVisible(panelKey)
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                         }
-                    }
-                    GridLayout {
-                        id: right
-                        columns: 1
-                        visible: root.panelVisible("vault") || root.panelVisible("hermes")
-                        SplitView.minimumWidth: Math.min(230, columns.width / 3)
-                        SplitView.preferredWidth: columns.width * 0.30
-                        UI.VaultPane {
-                            id: vaultPane
+                        UI.MarksPane {
+                            id: marksPane
                             onSetupRequested: page => root.openSettings(page)
-                            panelKey: "vault"
+                            panelKey: "marks"
                             visible: root.panelVisible(panelKey)
                             Layout.row: root.rowFor(panelKey)
                             Layout.column: 0
@@ -602,30 +628,9 @@ Item {
                             Layout.preferredHeight: root.weightFor(panelKey)
                             expanded: root.focusedPanel === panelKey
                             onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
-                            caption: "Obsidian"
-                            detail: strings.t("Choose your vault")
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                        }
-                        UI.HermesPane {
-                            id: hermesPane
-                            onSetupRequested: page => root.openSettings(page)
-                            panelKey: "hermes"
-                            visible: root.panelVisible(panelKey)
-                            Layout.row: root.rowFor(panelKey)
-                            Layout.column: 0
-                            baseBackground: root.appBackground
-                            foreground: root.appForeground
-                            accent: root.appAccent
-                            inset: layoutState.compact ? 8 : 12
-                            rowSpacing: layoutState.compact ? 4 : 7
-                            headerSize: layoutState.fontSize
-                            Layout.preferredHeight: root.weightFor(panelKey)
-                            expanded: root.focusedPanel === panelKey
-                            onExpandRequested: root.focusedPanel = expanded ? "" : panelKey
-                            caption: "Hermes"
+                            caption: "Marks"
+                            account: nitorelLink
                             active: root.opened && root.panelVisible(panelKey)
-                            detail: strings.t("Connect the local Hermes gateway in Settings")
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                         }

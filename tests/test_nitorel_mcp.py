@@ -102,3 +102,77 @@ class DumpLists(unittest.TestCase):
         self.assertEqual(call.call_args.args[2], {"text": "idea", "list": "Work", "tags": ["a", "b"],
                                                   "operation_id": "operation-0123456789"})
         self.assertEqual(data["list"], "Work")
+
+
+class MarksDailyPlanner(unittest.TestCase):
+    session = {"access_token": "fixture", "scope": "marks:read marks:write"}
+    op = "operation-0123456789"
+
+    def run_op(self, call, op, payload, session=None):
+        with patch.object(nitorel_mcp, "active_session", return_value=session or self.session):
+            return nitorel_mcp.operation(op, payload)
+
+    @patch.object(nitorel_mcp, "rpc")
+    def test_capabilities_need_tool_and_scope(self, rpc):
+        rpc.return_value = {"tools": [{"name": name} for name in ("list_marks", "save_mark", "update_mark", "get_daily_note",
+                                                                   "save_daily_note", "list_planner_entries")]}
+        caps = nitorel_mcp.account_details({"scope": "marks:read"}, "fixture", {})["capabilities"]
+        self.assertTrue(caps["marksRead"] and caps["dailyRead"] and caps["plannerRead"])
+        self.assertFalse(caps["marksWrite"] or caps["dailyWrite"])
+
+    @patch.object(nitorel_mcp, "call")
+    def test_marks_list_forwards_view_search_and_filters_fields(self, call):
+        call.return_value = {"view": "inbox", "count": 1, "items": [{"id": "m1", "url": "https://a.example", "title": "A",
+                                                                       "secret": "x"}, {"id": 3}],
+                             "collections": [{"id": "c1", "name": "Okuma"}, {"bad": 1}]}
+        data = self.run_op(call, "marks-list", {"view": "inbox", "query": " pdf ", "collection": "c1"})
+        self.assertEqual(call.call_args.args[1:], ("list_marks", {"view": "inbox", "limit": nitorel_mcp.MARKS_PAGE,
+                                                                  "query": "pdf", "collection_id": "c1"}))
+        self.assertEqual([item["id"] for item in data["items"]], ["m1"])
+        self.assertNotIn("secret", data["items"][0])
+        self.assertEqual(data["collections"], [{"id": "c1", "name": "Okuma"}])
+
+    @patch.object(nitorel_mcp, "call")
+    def test_marks_requires_scope_and_valid_input_before_transport(self, call):
+        with self.assertRaises(nitorel_mcp.McpFailure):
+            self.run_op(call, "marks-list", {}, {"access_token": "fixture", "scope": ""})
+        with self.assertRaises(ValueError):
+            self.run_op(call, "marks-list", {"view": "trash"})
+        with self.assertRaises(nitorel_mcp.McpFailure):
+            self.run_op(call, "marks-save", {"url": "javascript:alert(1)", "operationId": self.op})
+        call.assert_not_called()
+
+    @patch.object(nitorel_mcp, "call")
+    def test_marks_save_and_update_check_receipts(self, call):
+        call.return_value = {"id": "m1", "operation_id": self.op}
+        self.run_op(call, "marks-save", {"url": "https://a.example/x", "title": " A ", "operationId": self.op})
+        self.assertEqual(call.call_args.args[2], {"url": "https://a.example/x", "title": "A", "operation_id": self.op})
+        self.run_op(call, "marks-update", {"id": "m1", "inbox": False, "operationId": self.op})
+        self.assertEqual(call.call_args.args[2], {"id": "m1", "inbox": False, "operation_id": self.op})
+        call.return_value = {"id": "other", "operation_id": self.op}
+        with self.assertRaises(nitorel_mcp.McpFailure):
+            self.run_op(call, "marks-update", {"id": "m1", "read": True, "operationId": self.op})
+        with self.assertRaises(ValueError):
+            self.run_op(call, "marks-update", {"id": "m1", "read": "yes", "operationId": self.op})
+
+    @patch.object(nitorel_mcp, "call")
+    def test_daily_note_round_trip_and_conflict_keeps_server_copy(self, call):
+        call.return_value = {"date": "2026-11-29", "id": "d1", "body": "dün", "updatedAt": 5}
+        self.assertEqual(self.run_op(call, "daily-get", {"date": "2026-11-29"})["updatedAt"], 5)
+        call.return_value = {"status": "saved", "id": "d1", "date": "2026-11-29", "updatedAt": 6, "operation_id": self.op}
+        saved = self.run_op(call, "daily-put", {"date": "2026-11-29", "body": "bugün", "expectedUpdatedAt": 5, "operationId": self.op})
+        self.assertEqual(call.call_args.args[1:], ("save_daily_note", {"date": "2026-11-29", "body": "bugün",
+                                                                       "expected_updated_at": 5, "operation_id": self.op}))
+        self.assertEqual(saved, {"status": "saved", "date": "2026-11-29", "id": "d1", "updatedAt": 6})
+        call.return_value = {"status": "conflict", "date": "2026-11-29", "updatedAt": 7, "body": "web"}
+        self.assertEqual(self.run_op(call, "daily-put", {"date": "2026-11-29", "body": "x", "expectedUpdatedAt": 6,
+                                                         "operationId": self.op})["status"], "conflict")
+
+    @patch.object(nitorel_mcp, "call")
+    def test_planner_range_is_bounded_and_entries_normalized(self, call):
+        call.return_value = {"entries": [{"id": "e1", "title": "Ödeme", "date": "2026-11-30", "time": None, "completed": False},
+                                         {"id": 2}]}
+        data = self.run_op(call, "planner-list", {"from": "2026-11-29", "to": "2026-12-05"}, {"access_token": "f", "scope": ""})
+        self.assertEqual(data["entries"], [{"id": "e1", "title": "Ödeme", "date": "2026-11-30", "time": None, "completed": False}])
+        with self.assertRaises(nitorel_mcp.McpFailure):
+            self.run_op(call, "planner-list", {"from": "2026-01-01", "to": "2026-06-01"})

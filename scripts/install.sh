@@ -11,9 +11,9 @@ if [[ -n "$mode" && "$mode" != --check ]]; then
   exit 2
 fi
 
-components=(CalendarPane CommandPalette DailyPane DumpPane HabitPane HermesPane NitorelLink
-  PanelFrame ProviderProcess TasksPane VaultPane WorkspaceButton WorkspaceEditor WorkspaceField WorkspaceSelect WorkspaceSettings)
-providers=(calendar_provider common hermes nitorel_mcp tasks ticktick vault workspace)
+components=(CalendarPane CommandPalette DailyPane DumpPane HabitPane MarksPane NitorelLink
+  PanelFrame PlannerPane ProviderProcess TasksPane WorkspaceButton WorkspaceEditor WorkspaceField WorkspaceSelect WorkspaceSettings)
+providers=(calendar_provider common nitorel_mcp tasks ticktick workspace)
 files=(manifest.json Panel.qml BarWidget.qml scripts/workspace.sh)
 for catalog in "$src"/i18n/*.json; do files+=("i18n/$(basename -- "$catalog")"); done
 for component in "${components[@]}"; do files+=("components/$component.qml"); done

@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "com.nitorel.desktop",
   "name": "Nitorel Desktop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "Ahmet Canal",
   "license": "MIT",
-  "description": "Keyboard-first personal workspace: tasks, calendar, notes, habits, quick capture and an AI chat in one tiled window.",
+  "description": "Keyboard-first Nitorel workspace: TickTick tasks, Google and iCloud calendars, Planner, habits, Dump capture, Marks and a daily note in one tiled window.",
   "kinds": [
     "panel",
     "bar-widget"

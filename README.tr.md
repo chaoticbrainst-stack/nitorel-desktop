@@ -1,17 +1,20 @@
 # Nitorel Desktop
 
-[Omarchy](https://omarchy.org) için klavye odaklı kişisel çalışma alanı. Görevler, takvim, günlük not, Obsidian notları, alışkanlıklar, hızlı not alma ve yapay zekâ sohbeti kendi çalışma alanındaki tek bir döşeli pencerede bir arada. Omarchy çubuğu, teması ve çalışma alanı geçişleri olduğu gibi kalır.
+[Omarchy](https://omarchy.org) için klavye odaklı Nitorel çalışma alanı. TickTick görevleri, takvimleriniz, Nitorel Planner, alışkanlıklar, hızlı not alma, Marks yer imleri ve günlük not kendi çalışma alanındaki tek bir döşeli pencerede bir arada. Omarchy çubuğu, teması ve çalışma alanı geçişleri olduğu gibi kalır.
 
 Her modül isteğe bağlıdır. Yalnızca kullandıklarınızı bağlayın. Bağlı olmayan modüllerde, ilgili ayar sayfasını açan bir **Kur** butonu görünür. Verileriniz sahibi olan hizmette ya da kasada kalır. Nitorel Desktop yalnızca yerel tercihleri ve kaydedilmemiş taslakları tutar.
 
 | Modül | Bağlandığı yer |
 | --- | --- |
-| Görevler | TickTick (CLI üzerinden) ya da Todoist (API token'ı) |
+| Görevler | TickTick CLI üzerinden TickTick |
 | Takvim | Google Takvim ve iCloud Takvim (CalDAV). Tarihli görevler ayrı bir katman olarak gösterilir |
-| Günlük not | Obsidian kasanızdaki bugünün notu, klasör ve dosya adı biçiminizle |
-| Obsidian | Kasanızdaki Markdown notlarında arama, önizleme ve düzenleme |
-| Habit ve Dump | Alışkanlık işaretleme ve Dump listelerine hızlı not için bir [Nitorel](https://nitorel.com) hesabı |
-| Hermes | Akışlı yanıtlarla sohbet için yerel bir [Hermes](https://hermes-agent.nousresearch.com) gateway |
+| Planner | [Nitorel Planner](https://day.nitorel.com): önümüzdeki yedi gün |
+| Habit | Nitorel Habit işaretleme |
+| Dump | Nitorel Dump listelerine hızlı not |
+| Marks | [Nitorel Marks](https://marks.nitorel.com) gelen kutusu, sonra oku, favoriler ve koleksiyonlar; tek adımda link ekleme |
+| Günlük not | Her gün için bir not, Marks gelen kutunuza kaydedilir |
+
+Planner, Habit, Dump, Marks ve günlük not tek bir [Nitorel](https://nitorel.com) hesabıyla çalışır.
 
 Arayüz, Omarchy'de **Kurulum › Dil** altında seçilen dili anında izler. İngilizce ve Türkçe dahildir. Diğer diller İngilizceye döner ve `i18n/` klasörüne her dil için bir JSON dosyası eklenerek çevrilebilir.
 
@@ -34,17 +37,15 @@ Omarchy bir güven onayı ister, eklentiyi doğrular ve etkinleştirir. Daha son
 
 Pencere varsayılan olarak 9 numaralı çalışma alanında döşeli açılır. Ayarlar › Çalışma alanı numarayı değiştirir ve oturum açılınca başlatmayı açabilir.
 
-Çalışma alanı içinde: `Ctrl+K` komut paleti (değiştirilebilir), `Ctrl+Shift+N` Dump'a hızlı not, `Ctrl+Shift+F` not arama, `Escape` tüm panellere dönüş, `Ctrl+Enter` notu kaydeder ya da mesajı gönderir, `Ctrl+S` açık notu kaydeder. Dump'ta `Alt+1…9` liste seçer.
+Çalışma alanı içinde: `Ctrl+K` komut paleti (değiştirilebilir), `Ctrl+Shift+N` Dump'a hızlı not, `Ctrl+Shift+F` Marks'ta arama, `Escape` tüm panellere dönüş, `Ctrl+Enter` notu kaydeder ya da mesajı gönderir, `Ctrl+S` günlük notu kaydeder. Dump'ta `Alt+1…9` liste seçer.
 
 ## Sağlayıcıları bağlama
 
 **Ayarlar**'ı ya da bir paneldeki **Kur** butonunu açın. İlk açılışta kısa bir kurulum aynı sayfalarda yol gösterir.
 
-- **TickTick**, bu bilgisayarda oturum açılmış TickTick CLI'ı kullanır. **Todoist**, Todoist › Ayarlar › Entegrasyonlar › Geliştirici bölümündeki API token'ını kullanır.
+- **TickTick**, bu bilgisayarda oturum açılmış TickTick CLI'ı kullanır.
 - **Google Takvim** için bir Google OAuth *Desktop* istemci JSON'u gerekir, oturum tarayıcıda açılır. **iCloud Takvim**, Apple hesabı e-postanızı ve [uygulamaya özel bir parolayı](https://support.apple.com/tr-tr/102654) kullanır. Python `icalendar` modülü gerekir.
-- **Nitorel** oturumu tarayıcıda açılır. Habit işaretleme ve Dump'a not ekleme ayrı yazma izni ister.
-- **Obsidian** için kasa klasörü, günlük not kullanıyorsanız günlük not klasörü ve dosya adı biçimi gerekir.
-- **Hermes**, çalışan gateway'in yerel API portunu ve anahtarını kullanır.
+- **Nitorel** oturumu tarayıcıda açılır. Habit işaretleme, Dump'a not ekleme ve Marks (günlük not dahil) ayrı izin ister.
 
 Token'lar ve parolalar Linux anahtarlığında (Secret Service) saklanır. Ağ erişimi yalnızca bağladığınız sağlayıcılara, zaman aşımı ve yanıt boyutu sınırlarıyla yapılır.
 

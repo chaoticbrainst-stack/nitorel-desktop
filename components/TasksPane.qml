@@ -90,15 +90,6 @@ PanelFrame {
         currentKey = provider;
         operation = op;
         busy = true;
-        if (op === "create" && provider === "todoist") {
-            const signature = JSON.stringify(payload);
-            if (signature !== mutationSignature || !mutationKey) {
-                mutationSignature = signature;
-                const hash = Qt.md5(Date.now() + ":" + Math.random());
-                mutationKey = hash.slice(0, 8) + "-" + hash.slice(8, 12) + "-" + hash.slice(12, 16) + "-" + hash.slice(16, 20) + "-" + hash.slice(20);
-            }
-            payload.requestId = mutationKey;
-        }
         requestBody = JSON.stringify(payload);
         worker.stdinEnabled = true;
         worker.command = ["python3", decodeURIComponent(Qt.resolvedUrl("../providers/tasks.py").toString().replace(/^file:\/\//, "")), provider, op];
@@ -212,7 +203,7 @@ PanelFrame {
                 id: recurrenceInput
                 visible: pane.capabilities.recurrence === true
                 Layout.fillWidth: true
-                placeholderText: pane.provider === "todoist" ? strings.t("Repeat, for example every Monday") : strings.t("Repeat, for example FREQ=WEEKLY")
+                placeholderText: strings.t("Repeat, for example FREQ=WEEKLY")
             }
             WorkspaceSelect {
                 id: parentInput
@@ -381,8 +372,6 @@ PanelFrame {
                             p.parentId = parentInput.currentValue;
                         if (recurrenceInput.visible && recurrenceInput.text !== pane.originalRecurrence) {
                             p.recurrence = recurrenceInput.text.trim();
-                            if (!p.recurrence && !pane.dueChanged && pane.provider === "todoist")
-                                p.due = "";
                         }
                         if (pane.selectedTask)
                             p.id = pane.selectedTask.id;

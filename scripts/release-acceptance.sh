@@ -58,7 +58,7 @@ if [[ -z "$workspace" && -f "$workspace_file" ]]; then read -r workspace < "$wor
 workspace="${workspace:-9}"
 run bash "$ROOT/scripts/workspace.sh" --wait "$workspace"
 
-printf '\nUNVERIFIED unless separately connected and checked in the live app: TickTick, Todoist, Google Calendar, iCloud Calendar, Obsidian, Daily Note, onboarding, settings, and Command Palette.\n' | tee -a "$LOG"
+printf '\nUNVERIFIED unless separately connected and checked in the live app: TickTick, Google Calendar, iCloud Calendar, Nitorel Planner, Nitorel Marks, the Marks daily note, onboarding, settings, and Command Palette.\n' | tee -a "$LOG"
 
 if command -v grim >/dev/null; then
   output="$(hyprctl -j monitors | jq -r --argjson ws "$workspace" '.[] | select(.activeWorkspace.id == $ws) | .name')"
