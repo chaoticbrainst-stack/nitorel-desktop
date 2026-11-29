@@ -2,11 +2,13 @@
 # P1: opt-in runtime rule, no persistent Hyprland edits.
 set -euo pipefail
 config="${XDG_CONFIG_HOME:-$HOME/.config}/nitorel-desktop/workspace"
-ws="${1:-}"
+ws=""
 wait_for_shell=false
-if [[ "$ws" == --wait ]]; then
+if [[ "${1:-}" == --wait ]]; then
   wait_for_shell=true
-  ws=""
+  ws="${2:-}"
+elif [[ -n "${1:-}" ]]; then
+  ws="$1"
 fi
 if [[ -z "$ws" ]]; then
   if [[ -f "$config" ]]; then read -r ws < "$config"; else ws=9; fi

@@ -25,6 +25,7 @@ else
   printf 'BLOCKED: quickshell is not installed in this environment; QML smoke test skipped.\n'
 fi
 run npm test --prefix "$CORE_REPO/workers/auth"
+run npm run check --prefix "$CORE_REPO/workers/auth"
 run npm test --prefix "$CORE_REPO/workers/mcp"
 run npm test --prefix "$HABIT_REPO" -- --run src/server/habit-sync.test.ts src/server/profile-check-in.test.ts
 run npm test --prefix "$DUMP_REPO" -- --run src/server/dump-capture.test.ts
