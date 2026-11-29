@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only Nitorel MCP client. Credentials stored via Secret Service."""
+"""Nitorel MCP client. Credentials stored via Secret Service."""
 import base64
 import hashlib
 import json
+import re
 import secrets
 import subprocess
 import sys
@@ -12,6 +13,10 @@ import urllib.parse
 import urllib.error
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from datetime import date
+if __package__:
+    from .common import credential_lock
+else:
+    from common import credential_lock
 
 AUTH = "https://auth.nitorel.com"
 MCP = "https://mcp.nitorel.com/mcp"
@@ -99,7 +104,24 @@ def call(token, name, args):
         raise ValueError("Missing structured MCP response")
     return data
 
-def login():
+SCOPES = {"habit": "habit:write", "dump": "dump:write"}
+
+
+def account_details(session, token, account):
+    tools = rpc(token, "tools/list").get("tools", [])
+    supported = {tool.get("name") for tool in tools}
+    granted = set((session.get("scope") or "").split())
+    return {**account, "capabilities": {
+        "habitRead": "list_habits" in supported,
+        "habitWriteOffered": "check_in_habit" in supported,
+        "habitWrite": "check_in_habit" in supported and SCOPES["habit"] in granted,
+        "dumpRead": "get_dump_inbox" in supported,
+        "dumpWriteOffered": "capture_dump_note" in supported,
+        "dumpWrite": "capture_dump_note" in supported and SCOPES["dump"] in granted,
+    }}
+
+
+def login(extra_scopes=()):
     m = metadata()
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
@@ -125,6 +147,8 @@ def login():
         registration = http(m["registration_endpoint"],{"client_name":"Nitorel Desktop","redirect_uris":[redirect],"token_endpoint_auth_method":"none","grant_types":["authorization_code","refresh_token"],"response_types":["code"]})
         client = registration["client_id"]
         scope = "openid profile email offline_access"
+    if extra_scopes:
+        scope += " " + " ".join(sorted(extra_scopes))
         q = {"client_id":client,"redirect_uri":redirect,"response_type":"code","scope":scope,"state":state,"code_challenge":challenge,"code_challenge_method":"S256","prompt":"consent"}
         subprocess.Popen(["xdg-open",m["authorization_endpoint"]+"?"+urllib.parse.urlencode(q)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         end = time.monotonic()+180
@@ -136,10 +160,16 @@ def login():
         t = http(m["token_endpoint"],{"grant_type":"authorization_code","client_id":client,"code":result["code"],"redirect_uri":redirect,"code_verifier":verifier},form=True)
     token = t["access_token"]
     account = call(token,"get_account",{})
-    save({"client_id":client,"access_token":token,"refresh_token":t.get("refresh_token"),"expires":time.time()+int(t.get("expires_in",3600))})
-    return account
+    session = {"client_id": client, "access_token": token, "refresh_token": t.get("refresh_token"),
+               "expires": time.time() + int(t.get("expires_in", 3600)), "scope": t.get("scope", "")}
+    data = account_details(session, token, account)
+    if not set(extra_scopes).issubset((session.get("scope") or "").split()):
+        raise McpFailure("Nitorel did not grant the requested permission")
+    with credential_lock("nitorel-mcp"):
+        save(session)
+    return data
 
-def access():
+def _active_session():
     raw = secret("lookup")
     if not raw:
         raise ValueError("Connect your Nitorel account first")
@@ -148,38 +178,81 @@ def access():
         if not s.get("refresh_token"):
             raise ValueError("Session expired; reconnect")
         t = http(metadata()["token_endpoint"],{"grant_type":"refresh_token","client_id":s["client_id"],"refresh_token":s["refresh_token"]},form=True)
-        s.update(access_token=t["access_token"],refresh_token=t.get("refresh_token",s["refresh_token"]),expires=time.time()+int(t.get("expires_in",3600)))
+        s.update(access_token=t["access_token"],refresh_token=t.get("refresh_token",s["refresh_token"]),expires=time.time()+int(t.get("expires_in",3600)),scope=t.get("scope",s.get("scope","")))
         save(s)
-    return s["access_token"]
+    return s
+
+def active_session():
+    with credential_lock("nitorel-mcp"):
+        return _active_session()
+
+
+def require_scope(session, service):
+    if SCOPES[service] not in (session.get("scope") or "").split():
+        raise McpFailure("Authorize this Nitorel write permission in Settings")
+
+
+def operation_key(payload):
+    key = payload["operationId"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key):
+        raise ValueError("Invalid operation ID")
+    return key
+
+
+def operation(op, payload):
+    if op == "connect":
+        return login()
+    if op == "authorize":
+        if payload["service"] not in SCOPES:
+            raise ValueError("Invalid permission")
+        old = active_session()
+        scopes = set(SCOPES.values()).intersection((old.get("scope") or "").split())
+        return login(scopes | {SCOPES[payload["service"]]})
+    if op == "disconnect":
+        with credential_lock("nitorel-mcp"):
+            if secret("lookup"):
+                secret("clear")
+        return {"disconnected": True}
+    session = active_session()
+    token = session["access_token"]
+    if op == "account":
+        return account_details(session, token, call(token, "get_account", {}))
+    if op in {"habits", "habit-check-in"}:
+        day = date.fromisoformat(payload["date"]).isoformat()
+        if op == "habit-check-in":
+            require_scope(session, "habit")
+            result = call(token, "check_in_habit", {
+                "date": day, "habit_id": payload["habitId"], "value": payload["value"],
+                "operation_id": operation_key(payload),
+            })
+            if result.get("operation_id") != payload["operationId"]:
+                raise McpFailure("Habit write was not acknowledged")
+            return result
+        data = call(token, "list_habits", {"date": day})
+        if data.get("date") != day or not isinstance(data.get("habits"), list):
+            raise ValueError("Invalid Habit response")
+        return data
+    if op == "dump-list":
+        data = call(token, "get_dump_inbox", {})
+        if not isinstance(data.get("items"), list) or type(data.get("count")) is not int:
+            raise ValueError("Invalid Dump response")
+        return data
+    if op == "dump-capture":
+        require_scope(session, "dump")
+        body = payload["text"].strip()
+        if not 1 <= len(body) <= 2000:
+            raise ValueError("Capture must contain 1–2,000 characters")
+        data = call(token, "capture_dump_note", {"text": body, "list": payload.get("list", ""),
+                    "tags": payload.get("tags", []), "operation_id": operation_key(payload)})
+        if data.get("operation_id") != payload["operationId"] or not data.get("id"):
+            raise McpFailure("Dump write was not acknowledged")
+        return data
+    raise ValueError("Unsupported operation")
+
 
 def main():
     try:
-        op = sys.argv[1]
-        if op == "connect":
-            data = login()
-        elif op == "disconnect":
-            if secret("lookup"):
-                secret("clear")
-            data = {"disconnected":True}
-        elif op == "account":
-            data = call(access(),"get_account",{})
-        elif op == "habits":
-            day = date.fromisoformat(sys.argv[2]).isoformat()
-            token = access()
-            available = rpc(token,"tools/list").get("tools",[])
-            if not any(t.get("name") == "list_habits" for t in available):
-                print(json.dumps({"ok":False,"error":"Habit MCP tool not deployed"}))
-                return 1
-            data = call(token,"list_habits",{"date":day})
-            if data.get("date") != day or not isinstance(data.get("habits"),list):
-                raise ValueError("Invalid Habit response")
-        elif op == "planner":
-            start,end = map(date.fromisoformat,sys.argv[2:4])
-            if not 0 <= (end-start).days <= 61:
-                raise ValueError("Invalid date range")
-            data = call(access(),"list_planner_entries",{"from":start.isoformat(),"to":end.isoformat()})
-        else:
-            raise ValueError("Unsupported operation")
+        data = operation(sys.argv[1], json.loads(sys.stdin.buffer.read(1_000_000) or "{}"))
         print(json.dumps({"ok":True,"data":data},ensure_ascii=False))
     except urllib.error.HTTPError as e:
         print(json.dumps({"ok":False,"error":"HTTP "+str(e.code),"endpoint":getattr(e,"nitorel_endpoint","unknown"),"method":getattr(e,"nitorel_method","unknown"),"cloudflareChallenge":getattr(e,"nitorel_cf_mitigated",False)}))

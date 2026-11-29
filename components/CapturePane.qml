@@ -6,7 +6,9 @@ PanelFrame {
     id: pane
     property alias draft: editor.text
     property bool available: false
+    property alias headerContent: header.data
     signal submitted(string text)
+    function focusDraft() { editor.forceActiveFocus() }
     function submit() {
         if (available && !busy && editor.text.trim().length > 0)
             submitted(editor.text)
@@ -16,10 +18,20 @@ PanelFrame {
     }
     ColumnLayout {
         anchors.fill: parent
+        ColumnLayout { id: header; Layout.fillWidth: true }
+        Label {
+            visible: !pane.available && editor.text.length === 0
+            text: qsTr("Connect an account with capture permission to add notes here.")
+            wrapMode: Text.WordWrap
+            textFormat: Text.PlainText
+            color: pane.muted
+            Layout.fillWidth: true
+        }
         ScrollView {
+            visible: pane.available || editor.text.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            TextArea {
+            WorkspaceEditor {
                 id: editor
                 placeholderText: "Write here…"
                 wrapMode: TextEdit.Wrap
@@ -34,8 +46,10 @@ PanelFrame {
                 }
             }
         }
-        Button {
-            text: pane.available ? "Save" : "Provider not connected"
+        WorkspaceButton {
+            visible: pane.available
+            primary: true
+            text: qsTr("Save")
             enabled: pane.available && !pane.busy && editor.text.trim().length > 0
             onClicked: pane.submit()
         }

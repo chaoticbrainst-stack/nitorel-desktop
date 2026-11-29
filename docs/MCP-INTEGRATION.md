@@ -1,29 +1,17 @@
-# Nitorel Desktop MCP integration
+# Nitorel account integration
 
-Canonical endpoint: https://mcp.nitorel.com/mcp
-Canonical server: https://github.com/chaoticbrainst-stack/nitorel/tree/main/workers/mcp
+The desktop connects to `https://mcp.nitorel.com/mcp` using its own public OAuth client, a loopback callback, PKCE and explicit consent. The access token, refresh token and returned scopes are stored in Secret Service. Token refreshes are serialized locally.
 
-Use the existing OAuth authorization server, dynamic client registration and PKCE. Desktop is a distinct public client, not the ChatGPT connector; never copy another client's access token or browser cookies. Launch authorization in the system browser, validate state and redirect URI, store refresh tokens in the OS keyring, and implement sign-out/revocation. No tokens in Git, QML logs or command arguments.
+The desktop calls `tools/list` to show operations advertised by the connected environment. It uses `get_account` for the account and `list_habits` for daily progress. Existing Nitorel browser-session APIs keep their Origin and cookie checks.
 
-## Current tools
-- get_account
-- list_planner_entries (read-only, max 62 days)
-- search_nitorel, read_article, read_concept
+## Desktop write contracts
 
-Planner integration can use structuredContent.entries. Keep TickTick dated tasks distinguishable from Weekcrumb entries. Do not mirror records into another provider automatically.
+| Tool | Requirements | Receipt |
+| --- | --- | --- |
+| `check_in_habit` | Advertised tool and explicit `habit:write` scope. Inputs are `date`, `habit_id`, `value`, and `operation_id`. | A matching `operation_id` followed by a fresh read |
+| `get_dump_inbox` | Advertised tool and a connected account. | `count`, `items`, and optional `lists` |
+| `capture_dump_note` | Advertised tool and explicit `dump:write` scope. Inputs are `text`, `list`, `tags`, and `operation_id`. | A durable record ID and matching `operation_id` |
 
-## Missing server tools
-- Habit summary/read and explicit check-in, backed by existing Habit Worker validation and sync semantics.
-- Dump list/read/create/update/delete, after locating and verifying the actual Dump Worker API.
-- Planner mutations, after verifying the canonical writer and its authorization.
+These tool names and write inputs define the desktop contract pending server implementation. The available server revisions examined for this checkout did not establish that these tools and OAuth write permissions were live. A deployable implementation must verify scoped consent and the authenticated user in the Worker, maintain idempotency within that account, and reuse the existing Habit CAS and Dump CAS pointer and immutable snapshots. The desktop reports unavailable capabilities and refreshes from the provider after acknowledged writes.
 
-Existing MCP server README requires narrow service endpoints and separate approval for write endpoints. Do not forward broad credentials to arbitrary origins, bypass account isolation, or expose direct R2 access. Add server-side tests for anonymous/expired token rejection, cross-account isolation, input limits, write authorization, idempotency and revocation before release.
-
-## Implementation sequence
-1. Desktop OAuth/MCP transport with account and planner read-only validation.
-2. Separate server PR for Habit read endpoint and tests.
-3. Dump contract verification and read endpoint.
-4. Explicit approval and tests for mutation endpoints.
-5. Native UI integration; offline errors preserve drafts.
-
-This document records the contract only. No new server endpoints deployed and no desktop OAuth session established.
+Calendar uses Google Calendar and iCloud CalDAV independently of the Nitorel account.

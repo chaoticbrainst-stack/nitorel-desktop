@@ -3,6 +3,11 @@
 set -euo pipefail
 config="${XDG_CONFIG_HOME:-$HOME/.config}/nitorel-desktop/workspace"
 ws="${1:-}"
+wait_for_shell=false
+if [[ "$ws" == --wait ]]; then
+  wait_for_shell=true
+  ws=""
+fi
 if [[ -z "$ws" ]]; then
   if [[ -f "$config" ]]; then read -r ws < "$config"; else ws=9; fi
 fi
@@ -10,6 +15,12 @@ fi
 command -v hyprctl >/dev/null
 command -v jq >/dev/null
 command -v omarchy-shell >/dev/null
+if $wait_for_shell; then
+  for _ in {1..30}; do
+    if hyprctl clients -j >/dev/null 2>&1 && omarchy-shell shell rescanPlugins >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+fi
 rule="hl.window_rule({ name = \"nitorel-desktop-workspace\", match = { initial_title = \"^Nitorel Desktop$\" }, workspace = \"$ws silent\", float = false })"
 result="$(hyprctl eval "$rule")"
 [[ "$result" == ok ]] || { printf '%s\n' "$result" >&2; exit 1; }

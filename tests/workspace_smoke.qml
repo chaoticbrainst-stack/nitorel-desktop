@@ -1,0 +1,78 @@
+import QtQuick
+import Quickshell
+import "plugin" as Plugin
+
+ShellRoot {
+    Plugin.Panel { id: panel }
+    Timer {
+        interval: 150
+        repeat: true
+        running: true
+        property int step: 0
+        property int attempts: 0
+        property double openedAt: 0
+
+        function check(value, what) {
+            if (!value) {
+                console.error("NITOREL_SMOKE_FAILED " + what)
+                Qt.exit(1)
+            }
+            return value
+        }
+
+        onTriggered: {
+            const vault = panel.panels.find(pane => pane.panelKey === "vault")
+            const calendar = panel.panels.find(pane => pane.panelKey === "calendar")
+            const daily = panel.panels.find(pane => pane.panelKey === "daily")
+            if (step === 0) {
+                openedAt = Date.now()
+                panel.open("")
+                step++
+                return
+            }
+            if (step === 1) {
+                if ((!vault.notes.includes("Fixture.md") || !daily.loadedKey || !calendar.events.length) && attempts++ < 30) return
+                const capturing = Quickshell.env("NITOREL_SCREENSHOT_PATH") !== ""
+                if (!check(panel.onboardingVisible === !capturing, "first-run dialog and persisted skip")) return
+                if (!check(panel.panels.length === 7 && panel.panels.every(pane => pane.visible), "seven default panels") ||
+                    !check(vault.notes.includes("Fixture.md"), "real fixture vault read: " + vault.detail + " configured=" + vault.configured + " list=" + JSON.stringify(vault.notes)) ||
+                    !check(daily.notePath.startsWith("Daily/"), "daily note loaded") ||
+                    !check(calendar.events.length === 1, "calendar fixture loaded")) return
+                console.info("NITOREL_FIXTURE_DATA_READY_MS=" + (Date.now() - openedAt))
+                const previousRow = panel.rowFor("tasks")
+                panel.movePanel("tasks", 1)
+                if (!check(panel.rowFor("tasks") === previousRow + 1, "reorder panel")) return
+                panel.movePanel("tasks", -1)
+                panel.setPanelVisible("habit", false)
+                panel.focusedPanel = "vault"
+                if (!check(panel.panelVisible("vault") && !panel.panelVisible("calendar"), "focus single pane")) return
+                panel.focusedPanel = ""
+                if (!check(!panel.panelVisible("habit") && panel.panelVisible("calendar"), "restore layout")) return
+                panel.setPanelVisible("habit", true)
+                vault.openNote("Fixture.md")
+                attempts = 0
+                step++
+                return
+            }
+            if ((!vault.noteRevision || !vault.savedText.includes("Fixture note")) && attempts++ < 15) return
+            if (!check(vault.savedText.includes("Fixture note"), "open fixture Markdown")) return
+            running = false
+            function finish() {
+                panel.close()
+                if (!check(!panel.opened, "close window")) return
+                console.info("NITOREL_QML_SMOKE_PASSED")
+                Qt.quit()
+            }
+            const destination = Quickshell.env("NITOREL_SCREENSHOT_PATH")
+            if (!destination) {
+                finish()
+                return
+            }
+            let surface = vault
+            while (surface && surface.objectName !== "nitorelWorkspace") surface = surface.parent
+            if (!check(surface && surface.grabToImage(result => {
+                if (check(result.saveToFile(destination), "save native screenshot")) finish()
+            }), "grab native surface")) return
+        }
+    }
+}

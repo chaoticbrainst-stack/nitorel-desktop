@@ -4,82 +4,172 @@ import QtQuick.Layouts
 
 PanelFrame {
     id: pane
+    required property var account
+    property bool active: false
     property var habits: []
-    property bool connected: false
-    property bool loaded: false
-    property string habitDate: ""
-    signal refreshRequested()
-    property int doneCount: habits.filter(h => h.complete === true).length
+    property string day: Qt.formatDate(new Date(), "yyyy-MM-dd")
+    property string loadedDay: ""
+    property string changeKey: ""
+    property string changeFingerprint: ""
+    property var selectedHabit: null
+    property bool needsRefresh: false
+    readonly property int doneCount: habits.filter(habit => habit.complete === true).length
+
+    busy: account.busy
+    function refresh() {
+        if (!active || !account.capabilities.habitRead)
+            return;
+        needsRefresh = !account.request("habits", {
+            date: day
+        });
+    }
+    onActiveChanged: if (active)
+        refresh()
+    Timer {
+        interval: 60000
+        running: pane.active && pane.account.connected
+        repeat: true
+        onTriggered: {
+            const today = Qt.formatDate(new Date(), "yyyy-MM-dd");
+            if (today !== pane.day) {
+                pane.day = today;
+                pane.refresh();
+            }
+        }
+    }
+    Connections {
+        target: pane.account
+        function onAccountChanged() {
+            pane.habits = [];
+            pane.loadedDay = "";
+            pane.detail = !pane.account.connected ? qsTr("Connect Nitorel in Settings") : pane.account.capabilities.habitRead ? qsTr("Loading habits") : qsTr("Habit is unavailable on the connected Nitorel service");
+            pane.refresh();
+        }
+        function onFinished(operation, result) {
+            if (operation === "habits") {
+                if (result.ok && result.data.date === pane.day) {
+                    pane.habits = result.data.habits;
+                    pane.loadedDay = result.data.date;
+                    pane.detail = "";
+                } else if (!result.ok)
+                    pane.detail = result.error;
+            } else if (operation === "habit-check-in") {
+                if (result.ok) {
+                    pane.changeKey = "";
+                    progressEditor.close();
+                    pane.needsRefresh = true;
+                } else
+                    pane.detail = result.error;
+            }
+            if (pane.needsRefresh && pane.active)
+                Qt.callLater(pane.refresh);
+        }
+    }
+    function change(habit, value) {
+        const input = {
+            date: day,
+            habitId: habit.id,
+            value: value
+        };
+        const fingerprint = JSON.stringify(input);
+        if (!changeKey || fingerprint !== changeFingerprint) {
+            changeKey = Qt.md5(Date.now() + ":" + Math.random());
+            changeFingerprint = fingerprint;
+        }
+        input.operationId = changeKey;
+        account.request("habit-check-in", input);
+    }
     ColumnLayout {
         anchors.fill: parent
-        spacing: 6
         RowLayout {
             Layout.fillWidth: true
-            Text {
+            Label {
                 Layout.fillWidth: true
-                text: pane.loaded ? pane.doneCount + " / " + pane.habits.length + " complete" : "Daily habits"
+                text: pane.loadedDay === pane.day ? qsTr("%1 of %2 complete").arg(pane.doneCount).arg(pane.habits.length) : qsTr("Today")
                 color: pane.foreground
-                font.bold: true
             }
-            Button { text: "Refresh"; enabled: pane.connected && !pane.busy; onClicked: pane.refreshRequested() }
+            WorkspaceButton {
+                text: qsTr("Refresh")
+                enabled: !pane.busy && pane.account.capabilities.habitRead === true
+                onClicked: pane.refresh()
+            }
         }
         Rectangle {
-            visible: pane.loaded
+            visible: pane.habits.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: 5
-            radius: 3
+            Layout.preferredHeight: 4
+            radius: 2
             color: pane.outline
-            Rectangle { width: parent.width * (pane.habits.length ? pane.doneCount/pane.habits.length : 0); height: parent.height; radius: 3; color: "#638a72" }
+            Rectangle {
+                width: parent.width * pane.doneCount / Math.max(1, pane.habits.length)
+                height: parent.height
+                radius: 2
+                color: pane.accent
+            }
         }
-        Text {
-            visible: pane.loaded && pane.habits.length === 0
-            text: "No habits scheduled for " + pane.habitDate
+        Label {
+            visible: pane.loadedDay === pane.day && pane.habits.length === 0
+            text: qsTr("No habits scheduled today")
             color: pane.muted
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
         }
         ListView {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 3
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            model: pane.loaded ? pane.habits : []
-            delegate: Column {
-                required property var modelData
+            model: pane.loadedDay === pane.day ? pane.habits : []
+            delegate: RowLayout {
                 width: ListView.view.width
-                spacing: 3
-                RowLayout {
-                    width: parent.width
-                    spacing: 6
-                    Text {
-                        Layout.fillWidth: true
-                        text: (modelData.complete ? "✓  " : "○  ") + modelData.name
-                        color: modelData.complete ? "#a9c4af" : pane.foreground
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.pixelSize: 12
-                    }
-                    Text {
-                        text: modelData.progress + " / " + modelData.target + (modelData.duration ? " min" : "")
-                        color: pane.muted
-                        font.pixelSize: 11
-                    }
+                required property var modelData
+                Label {
+                    Layout.fillWidth: true
+                    text: modelData.name
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: pane.foreground
                 }
-                Rectangle {
-                    width: parent.width
-                    height: 3
-                    color: pane.outline
-                    radius: 2
-                    Rectangle {
-                        width: parent.width * (modelData.target > 0 ? Math.min(1,Math.max(0,modelData.progress/modelData.target)) : (modelData.complete ? 1 : 0))
-                        height: parent.height
-                        color: "#638a72"
-                        radius: 2
+                Label {
+                    text: modelData.progress + " / " + modelData.target
+                    color: pane.muted
+                }
+                WorkspaceButton {
+                    text: modelData.complete ? qsTr("Undo") : qsTr("Check in")
+                    visible: pane.account.capabilities.habitWrite === true
+                    enabled: !pane.busy
+                    onClicked: pane.change(modelData, modelData.complete ? 0 : modelData.target)
+                }
+                WorkspaceButton {
+                    text: qsTr("Progress")
+                    visible: pane.account.capabilities.habitWrite === true && modelData.target > 1
+                    enabled: !pane.busy
+                    onClicked: {
+                        pane.selectedHabit = modelData;
+                        valueInput.text = String(modelData.progress);
+                        progressEditor.open();
                     }
                 }
             }
         }
-        Text { text: "Read-only · Nitorel MCP"; color: pane.muted; font.pixelSize: 11 }
+    }
+    Dialog {
+        id: progressEditor
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Set progress")
+        standardButtons: Dialog.Close
+        RowLayout {
+            WorkspaceField {
+                id: valueInput
+                validator: DoubleValidator {
+                    bottom: 0
+                }
+                placeholderText: qsTr("Progress")
+            }
+            WorkspaceButton {
+                text: qsTr("Save")
+                enabled: valueInput.acceptableInput && !pane.busy
+                onClicked: pane.change(pane.selectedHabit, Number.fromLocaleString(Qt.locale(), valueInput.text))
+            }
+        }
     }
 }

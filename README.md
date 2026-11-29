@@ -1,35 +1,40 @@
 # Nitorel Desktop
 
-**One workspace. Your entire personal system.**
+A native personal workspace for Omarchy. Choose optional providers for Tasks, Calendar, Habit, Dump, Obsidian and Hermes from the same settings dialog.
 
-A native personal knowledge and productivity workspace for Omarchy.
+This checkout is a development build. See [the verification report](docs/VERIFICATION.md) for tested paths and open production gates.
 
-[English](README.md) · [Türkçe](README.tr.md) · [Nitorel](https://nitorel.com)
+## Validate
 
-> Design stage — not yet installable. The following features describe the intended product, not implemented functionality.
+```bash
+bash scripts/install.sh --check
+python -m unittest discover -s tests
+bash tests/smoke_qml.sh
+bash tests/smoke_install.sh
+```
 
-## Planned experience
+## Install or update on Omarchy
 
-- One persistent, configurable Omarchy workspace with modular panels.
-- TickTick or Todoist task management.
-- Daily, weekly and monthly planning.
-- Nitorel Dump and Habit management.
-- Live Obsidian vault views and Markdown editing.
-- Hermes agent operations, approvals and job history.
-- Native theme integration and keyboard-first interaction.
+```bash
+bash scripts/install.sh
+```
 
-No separate user-facing application, duplicate task engine or note database is intended.
+The installer validates the plugin, backs up the current installation, activates the new files and restores the prior installation if activation fails. It briefly restarts the Omarchy shell. To open the workspace afterward, run the command printed by the installer. The default workspace is 9, and Settings can change it.
 
-## Development
+To restore a backup printed by the installer, run:
 
-[Product specification](docs/PRODUCT.md) · [Wireframe](docs/WIREFRAME.md) · [Architecture validation](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md)
+```bash
+bash scripts/rollback.sh /absolute/path/to/nitorel-backup.XXXXXXXX
+```
 
-The target distribution channel is the Omarchy plugin marketplace. No listing or release is currently available.
+To remove a fresh installation, run `bash scripts/uninstall.sh`. Uninstall preserves the plugin files and the optional managed autostart file in a backup. Provider accounts and local preferences stay in place.
 
-## Contributing
+## Connect providers
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- **TickTick** uses the authenticated CLI already in the user's session. **Todoist** accepts an API token and stores it in the Linux keyring.
+- **Google Calendar** uses a Google OAuth desktop client and opens OAuth in the system browser. **iCloud Calendar** uses an Apple Account and an app-specific password via CalDAV. The iCloud adapter needs the Python `icalendar` module.
+- **Habit and Dump** use the Nitorel account. Supported writes appear when both the tool and its write permission are available.
+- **Obsidian** uses the vault folder selected in Settings.
+- **Hermes** uses the running gateway's loopback API port and key.
 
-## License
-
-MIT — see [LICENSE](LICENSE).
+[Product scope](docs/PRODUCT.md) · [Nitorel account contract](docs/MCP-INTEGRATION.md) · [Security](SECURITY.md)
