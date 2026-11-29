@@ -80,6 +80,10 @@ PanelFrame {
                 }
             }
         }
-        Text { text: "Read-only · Nitorel MCP"; color: pane.muted; font.pixelSize: 11 }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: "Read-only · Nitorel MCP"; color: pane.muted; font.pixelSize: 11; Layout.fillWidth: true }
+            Button { text: "Manage habits ↗"; onClicked: Qt.openUrlExternally("https://habit.nitorel.com/habit/") }
+        }
     }
 }
