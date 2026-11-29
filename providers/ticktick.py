@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Read-only adapter for the installed @ticktick/ticktick-cli."""
+"""TickTick CLI adapter: explicit, non-retried task operations."""
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+from datetime import datetime
 
 def normalize(raw):
     if isinstance(raw, dict):
@@ -21,9 +23,52 @@ def normalize(raw):
             raise ValueError("Unexpected task record")
         if task.get("status", 0) not in (0, "0", None):
             continue
-        items.append({"id": str(task.get("id", "")), "title": task["title"],
+        items.append({"id": str(task.get("id", "")), "title": task["title"], "projectId": str(task.get("projectId") or ""),
                       "due": str(task.get("dueDate") or ""), "priority": task.get("priority", 0)})
     return items
+
+def command_for(op, payload):
+    if op == "list":
+        return ["task","filter","--status","0","--json"]
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid request")
+    task_id = payload.get("id", "")
+    project = payload.get("projectId", "")
+    for value in (task_id, project):
+        if not isinstance(value, str) or value.startswith("-"):
+            raise ValueError("Invalid identifier")
+    if op in ("complete", "delete"):
+        if not task_id or not project:
+            raise ValueError("Task and project IDs are required")
+        return ["task", op, project, task_id]
+    if op not in ("create", "update"):
+        raise ValueError("Unsupported operation")
+    title = payload.get("title", "")
+    if not isinstance(title, str) or not title.strip() or len(title)>500:
+        raise ValueError("Title must contain 1–500 characters")
+    args = ["task",op]
+    if op == "update":
+        if not task_id or not project:
+            raise ValueError("Task and project IDs are required")
+        args += [task_id, "--id="+task_id]
+    if project:
+        args += ["--project="+project]
+    args += ["--title="+title.strip()]
+    priority = payload.get("priority")
+    if priority is not None:
+        if priority not in (0,1,3,5):
+            raise ValueError("Invalid priority")
+        args += ["--priority="+str(priority)]
+    if "due" in payload:
+        due = payload["due"]
+        if not due and op == "update":
+            args += ["--due-date=null"]
+        elif due:
+            if not isinstance(due,str):
+                raise ValueError("Invalid date")
+            datetime.fromisoformat(due.replace("Z","+00:00"))
+            args += ["--due-date="+due]
+    return args + ["--json"]
 
 def main():
     try:
@@ -37,9 +82,19 @@ def main():
             raise ValueError("TickTick CLI not found")
         env = dict(os.environ)
         env["PATH"] = str(Path(binary).parent) + os.pathsep + env.get("PATH", "")
-        proc = subprocess.run([binary,"task","filter","--status","0","--json"], capture_output=True, text=True, timeout=30, env=env)
+        op = sys.argv[1] if len(sys.argv)>1 else "list"
+        payload = json.loads(sys.argv[2]) if len(sys.argv)>2 else {}
+        args = command_for(op,payload)
+        proc = subprocess.run([binary,*args], capture_output=True, text=True, timeout=30, env=env)
         if proc.returncode:
             raise ValueError(f"TickTick CLI failed (exit {proc.returncode}); check Node/mise and authentication in terminal")
+        if op != "list":
+            if op in ("create","update"):
+                raw = json.loads(proc.stdout)
+                if not isinstance(raw,dict) or raw.get("ok") is False or raw.get("success") is False or raw.get("error"):
+                    raise ValueError("Mutation response not confirmed; refresh before retrying")
+            print(json.dumps({"ok":True,"mutation":op}))
+            return 0
         try:
             raw = json.loads(proc.stdout)
         except json.JSONDecodeError:
@@ -47,7 +102,7 @@ def main():
             if not raw:
                 raise ValueError("Empty CLI response")
         print(json.dumps({"ok":True,"items":normalize(raw)},ensure_ascii=False))
-    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
         print(json.dumps({"ok":False,"error":str(exc)}))
         return 1
     return 0
