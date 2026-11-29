@@ -42,24 +42,29 @@ PanelFrame {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            spacing: 5
+            spacing: 3
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             model: pane.loaded ? pane.habits : []
             delegate: Column {
                 required property var modelData
                 width: ListView.view.width
-                spacing: 4
-                Text {
+                spacing: 3
+                RowLayout {
                     width: parent.width
-                    text: (modelData.complete ? "✓  " : "○  ") + modelData.name
-                    color: modelData.complete ? "#a9c4af" : pane.foreground
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WordWrap
-                }
-                Text {
-                    width: parent.width
-                    text: modelData.progress + " / " + modelData.target + (modelData.duration ? " min" : "")
-                    color: pane.muted
-                    font.pixelSize: 11
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: (modelData.complete ? "✓  " : "○  ") + modelData.name
+                        color: modelData.complete ? "#a9c4af" : pane.foreground
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.pixelSize: 12
+                    }
+                    Text {
+                        text: modelData.progress + " / " + modelData.target + (modelData.duration ? " min" : "")
+                        color: pane.muted
+                        font.pixelSize: 11
+                    }
                 }
                 Rectangle {
                     width: parent.width
