@@ -1,14 +1,15 @@
-# Architecture decision record — discovery gate
+# Desktop architecture
 
-No production architecture selected yet. A previous experimental plugin proved local vault access and standalone Quickshell windows, but native plugin window loading was not verified. Do not reuse that implementation blindly.
+Keep the existing Quickshell entry point. Omarchy injects its shell lifecycle into one FloatingWindow, and the plugin uses the same theme tokens and compositor as the existing desktop. Panel layout, keyboard commands and settings live in QML. User-selected modules can operate independently.
 
-Validate against installed Omarchy and official plugin documentation:
-1. Manifest schema, supported entry point kind and lifecycle, reload and unload behavior.
-2. A single program-like surface pinned to a configured Hyprland workspace; normal workspace switching, bar visibility, focus, multi-monitor behavior, session restoration. Avoid six separate top-level windows and global overlays that follow workspace changes.
-3. Theme tokens, keyboard routing, layout persistence, startup and idle resource measurements.
-4. Provider capability matrix for TickTick/Todoist, including write access, recurrence, events, auth and rate limits. No simulated successes.
-5. Local Markdown file watcher, safe atomic writes, path containment, external edit conflict handling, vault configuration and privacy.
-6. Nitorel Dump/Habit supported interfaces, sync ownership and offline behavior.
-7. Hermes supported local interface, job lifecycle, output, permissions and approval boundaries.
+Each provider runs in a Python subprocess. Private payloads travel over stdin. The task and calendar adapters expose normalized records, and the interface enables actions using provider capabilities. Todoist and TickTick are alternatives for tasks. Google Calendar and iCloud can coexist. Dated tasks are rendered as tasks without creating calendar records.
 
-Prefer existing runtime and adapters, no separate user-facing app. Credentials stay local and out of Git; never commit vault content. Read-only defaults during integration verification. Release gate: validated plugin lifecycle and real CRUD smoke tests, no global config changes without consent.
+Personal records remain in the provider or the configured Obsidian vault. The app stores only preferences. Credentials are held by Linux Secret Service. Write calls require acknowledgement from the provider. Retryable Todoist creates use Sync command UUIDs. Calendar writes use an event ID or an ETag. Vault writes compare the expected content revision, serialize app-local writers and replace the file atomically. File watching flags outside edits while an editor holds a draft.
+
+Nitorel uses the existing OAuth and MCP services. The default connection is read-only. The client gates Habit and Dump writes on server-advertised tools and returned scopes. No direct R2 credentials or browser session replay are involved.
+
+Hermes owns its sessions, model selection, tools and approvals. Nitorel talks to the authenticated loopback gateway. Approval controls send only the displayed run's exact one-time allow or deny decision and leave policy enforcement to Hermes.
+
+Installation stages the new plugin, preserves the previous directory as a backup and restores it on failed activation. The runtime workspace rule is scoped to the Nitorel window. Optional startup is managed through a Nitorel-owned XDG autostart entry.
+
+See [verification and remaining release gates](VERIFICATION.md).

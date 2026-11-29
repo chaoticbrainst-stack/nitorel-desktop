@@ -1,20 +1,21 @@
-# Product specification
+# Nitorel Desktop
 
-Status: approved scope; implementation not started.
+Nitorel Desktop is a single native Quickshell workspace within Omarchy. It retains the shell, the desktop bar and normal workspace switching. It stores only local preferences and working drafts. Provider data stays in the systems that own it.
 
-## Goal
-One persistent, program-like workspace inside Omarchy, installed as a plugin, assigned to a user-selected workspace. No separate user-facing app or browser required. Keep the existing desktop bar and normal workspace switching. Preserve layout and working state when leaving and returning.
+## Workspace
 
-## Modules
-- Tasks: choose TickTick OR Todoist; list, create, edit, complete, delete, prioritize and assign projects where provider supports it.
-- Planner: daily, weekly and monthly views; create, move, edit and delete events; distinguish dated tasks from events. Calendar ownership and capability differences remain open.
-- Dump: create, edit, remove, process and convert captures to notes or tasks.
-- Habit: create, edit, archive/delete, schedule, check in and inspect history.
-- Obsidian: live local vault views, pinned notes, search, Markdown read/edit/create, daily note; no need to launch Obsidian.
-- Hermes: command input, job queue, status, output, cancellation/retry where supported, delegated agents and explicit approval for destructive operations.
+| Module | Source of truth |
+| --- | --- |
+| Tasks | One active provider, TickTick CLI or Todoist API v1 |
+| Calendar | Google Calendar and iCloud CalDAV, with dated tasks shown as a separate layer |
+| Habit | Nitorel Habit through the Nitorel account and advertised MCP tools |
+| Dump | Nitorel Brain Dump through the Nitorel account and advertised MCP tools |
+| Daily Note | The configured Obsidian vault and daily filename format |
+| Obsidian | The configured vault's Markdown files |
+| Hermes | The existing local Hermes gateway and its sessions |
 
-## UX
-Single overview; panels can expand into focused editing, resize, hide and restore. Keyboard-first. All core modules visible in the default 1920x1080 layout. Theme follows Omarchy. Provider errors are isolated; stale data is labelled. No duplicate source of truth. No new task engine, note system or agent orchestrator.
+Connections are independent and optional. The workspace includes provider settings, a command palette, panel visibility and order, resizing and focus views.
 
-## Acceptance
-A user can plan a day, create and complete a task, capture a thought, check a habit, edit a vault note and submit an agent job from the same workspace. These actions must be verified against real integrations before release claims.
+Quickshell hosts the interface. Python subprocesses normalize read and mutation responses. Account secrets use Secret Service. Provider failures retain the active editor or capture draft. Vault writes use a byte revision and an atomic replacement. Todoist creates use a Sync command UUID. Calendar updates use provider revisions when available.
+
+A production release requires verification on the live compositor, authenticated CRUD with test accounts, source-system confirmation for Habit and Dump, and the installer and rollback lifecycle on the target machine. See [Verification](VERIFICATION.md).

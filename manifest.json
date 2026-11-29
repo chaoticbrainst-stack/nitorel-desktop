@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "com.nitorel.desktop",
   "name": "Nitorel Desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Ahmet Canal",
   "license": "MIT",
   "description": "Experimental native personal workspace for Omarchy.",

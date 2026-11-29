@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+scratch="$(mktemp -d)"
+trap 'rm -rf -- "$scratch"' EXIT
+mkdir -p "$scratch"/{bin,config/nitorel-desktop,runtime,vault/Daily,cache}
+chmod 700 "$scratch/runtime"
+ln -s "$repo" "$scratch/plugin"
+ln -s /usr/share/omarchy/shell/Commons "$scratch/Commons"
+cp -- "$repo/tests/workspace_smoke.qml" "$scratch/shell.qml"
+
+printf '{"vault":"%s","dailyFolder":"Daily","dailyFormat":"yyyy-MM-dd"}\n' "$scratch/vault" > "$scratch/config/nitorel-desktop/vault.json"
+printf '# Fixture note\n\nA note for the workspace smoke test.\n' > "$scratch/vault/Fixture.md"
+printf '# Daily note\n\n- [ ] Review today\n' > "$scratch/vault/Daily/$(date +%F).md"
+export NITOREL_FIXTURE_DAY="$(date +%F)"
+export NITOREL_SCREENSHOT_PATH="${1:-}"
+if [[ -n "$NITOREL_SCREENSHOT_PATH" ]]; then
+  NITOREL_SCREENSHOT_PATH="$(realpath -m -- "$NITOREL_SCREENSHOT_PATH")"
+  # Avoid capturing the first-use dialog in the requested dashboard screenshot.
+  printf '[General]\nonboarded=true\ntaskProvider=todoist\nwindowWidth=1920\nwindowHeight=1040\n' > "$scratch/config/nitorel-desktop-layout.ini"
+fi
+cat > "$scratch/bin/python3" <<'PY'
+#!/usr/bin/python3
+import json
+import os
+import sys
+
+script = os.path.basename(sys.argv[1])
+day = os.environ["NITOREL_FIXTURE_DAY"]
+operation = sys.argv[-1]
+if script == "calendar_provider.py" and operation == "list":
+    data = {"connected": ["google"], "calendars": [{"id": "work", "provider": "google", "name": "Work", "writable": True, "color": "#9e82dd"}], "errors": {},
+            "events": [{"id": "review", "provider": "google", "calendar": "work", "calendarName": "Work", "title": "Weekly review", "start": day+"T11:00:00", "end": day+"T12:00:00", "allDay": False, "color": "#9e82dd", "writable": True}]}
+elif script == "tasks.py" and operation == "list":
+    data = {"items": [{"id": "1", "title": "Review release checklist", "due": day, "projectId": "design", "priority": 3},
+                      {"id": "2", "title": "Prepare afternoon notes", "due": day+"T15:30:00", "projectId": "design", "priority": 1}],
+            "projects": [{"id": "design", "name": "Product"}], "capabilities": {"create": True, "undo": True}}
+elif script == "nitorel_mcp.py" and operation == "account":
+    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True}}}
+elif script == "nitorel_mcp.py" and operation == "habits":
+    data = {"data": {"date": day, "habits": [{"id": "habit", "name": "Read", "progress": 10, "target": 20, "complete": False}]}}
+elif script == "hermes.py" and operation == "list":
+    data = {"sessions": []}
+else:
+    os.execv("/usr/bin/python3", ["/usr/bin/python3", *sys.argv[1:]])
+print(json.dumps({"ok": True, **data}))
+PY
+chmod +x "$scratch/bin/python3"
+env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS   QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= QT_QUICK_BACKEND=software XDG_CURRENT_DESKTOP=   XDG_CACHE_HOME="$scratch/cache" XDG_CONFIG_HOME="$scratch/config" XDG_RUNTIME_DIR="$scratch/runtime"   PATH="$scratch/bin:$PATH" timeout 15s quickshell -p "$scratch/shell.qml"

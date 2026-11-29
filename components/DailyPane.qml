@@ -1,0 +1,181 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtCore
+import Quickshell
+import Quickshell.Io
+
+PanelFrame {
+    id: pane
+    property string vaultPath: ""
+    property string dailyFolder: ""
+    property string dailyFormat: "yyyy-MM-dd"
+    property string notePath: ""
+    property bool active: false
+    property bool previewing: false
+    property bool externalChange: false
+    property string requestBody: ""
+    Settings {
+        id: preference
+        location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/nitorel-desktop-layout.ini"
+        category: "DailyNote"
+        property bool autosave: false
+    }
+    function openToday() {
+        day = Qt.formatDate(new Date(), "yyyy-MM-dd")
+        if (!dirty && !busy) request("daily-read")
+    }
+    onActiveChanged: if (active && !dirty) openToday()
+    FileView {
+        path: pane.notePath && pane.vaultPath ? pane.vaultPath + "/" + pane.notePath : ""
+        watchChanges: pane.active && !!pane.notePath
+        printErrors: false
+        onFileChanged: {
+            reload()
+            if (pane.busy) return
+            if (pane.dirty) pane.externalChange = true
+            else pane.request("daily-read")
+        }
+    }
+    Timer {
+        id: autosaveTimer
+        interval: 2000
+        onTriggered: if (pane.active && preference.autosave && pane.dirty && !pane.externalChange && !pane.busy)
+            pane.request("daily-save")
+    }
+    property string day: Qt.formatDate(new Date(), "yyyy-MM-dd")
+    property string loadedKey: ""
+    property string revision: ""
+    property string savedNoteText: ""
+    property string operation: ""
+    property string sentBody: ""
+    property string sentKey: ""
+    property string sentDay: ""
+    Timer {
+        interval: 60000
+        repeat: true
+        running: pane.active
+        onTriggered: if (!pane.dirty && !pane.busy) pane.day = Qt.formatDate(new Date(),"yyyy-MM-dd")
+    }
+    property string targetKey: JSON.stringify([vaultPath,dailyFolder,dailyFormat,day])
+    property bool dirty: editor.text !== savedNoteText
+    onTargetKeyChanged: autoLoad.restart()
+    Timer {
+        id: autoLoad
+        interval: 250
+        onTriggered: if (pane.active && pane.vaultPath && !pane.dirty && !pane.busy && pane.loadedKey !== pane.targetKey) pane.request("daily-read")
+    }
+    function request(op) {
+        if (busy || !vaultPath) return
+        if (op === "daily-read" && dirty) return
+        if (op === "daily-save" && (loadedKey !== targetKey || !revision)) return
+        operation = op
+        sentKey = targetKey
+        sentDay = day
+        sentBody = editor.text
+        busy = true
+        let p = {folder:dailyFolder,day:day,format:dailyFormat}
+        if (op === "daily-save") { p.content = sentBody; p.revision = revision }
+        requestBody = JSON.stringify(p)
+        worker.stdinEnabled = true
+        worker.command = ["python3",decodeURIComponent(Qt.resolvedUrl("../providers/vault.py").toString().replace(/^file:\/\//,"")),vaultPath,op,"--stdin"]
+        worker.running = true
+    }
+    Process {
+        id: worker
+        stdout: StdioCollector { id: output }
+        onStarted: {
+            write(pane.requestBody)
+            stdinEnabled = false
+            pane.requestBody = ""
+        }
+        onExited: function(code, exitStatus) {
+            pane.busy = false
+            try {
+                let r = JSON.parse(output.text)
+                if (code !== 0 || !r.ok) {
+                    pane.detail = r.error || "Daily note request failed"
+                    if (pane.operation === "daily-save") pane.externalChange = true
+                    return
+                }
+                if (pane.sentKey !== pane.targetKey) { pane.detail = "Vault or date changed; load the selected note"; return }
+                if (pane.operation === "daily-read") {
+                    pane.savedNoteText = r.content
+                    editor.text = r.content
+                    pane.loadedKey = pane.sentKey
+                    pane.notePath = r.path
+                    pane.externalChange = false
+                } else pane.savedNoteText = pane.sentBody
+                pane.revision = r.revision
+                pane.detail = pane.operation === "daily-save" ? "Saved · " + pane.sentDay : "Loaded · " + pane.sentDay
+            } catch(e) { pane.detail = "Invalid vault response" }
+        }
+    }
+    ColumnLayout {
+        anchors.fill: parent
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: pane.day; color: pane.muted }
+            Item { Layout.fillWidth: true }
+            WorkspaceButton { text: pane.previewing ? qsTr("Edit") : qsTr("Preview"); enabled: !!pane.loadedKey; onClicked: pane.previewing = !pane.previewing }
+            WorkspaceButton {
+                text: qsTr("Obsidian")
+                enabled: pane.notePath !== "" && pane.revision !== "missing"
+                onClicked: Qt.openUrlExternally("obsidian://open?path=" + encodeURIComponent(pane.vaultPath + "/" + pane.notePath))
+            }
+            WorkspaceButton { text: "Load"; enabled: !pane.busy && !!pane.active && pane.vaultPath && !pane.dirty; onClicked: pane.request("daily-read") }
+            WorkspaceButton { text: "Save"; enabled: !pane.busy && pane.loadedKey === pane.targetKey && pane.dirty; onClicked: pane.request("daily-save") }
+            WorkspaceButton { text: "Revert draft"; visible: pane.dirty; enabled: !pane.busy; onClicked: revertDialog.open() }
+        }
+        CheckBox { text: qsTr("Autosave"); checked: preference.autosave; onToggled: preference.autosave = checked }
+        Label {
+            visible: pane.externalChange
+            text: qsTr("The note changed on disk. Your draft is still open.")
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: pane.accent
+        }
+        ScrollView {
+            visible: pane.previewing
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            WorkspaceEditor {
+                text: editor.text.replace(/</g, "&lt;").replace(/!\[/g, "[")
+                textFormat: TextEdit.MarkdownText
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextEdit.Wrap
+            }
+        }
+        ScrollView {
+            visible: !pane.previewing
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            WorkspaceEditor {
+                id: editor
+                onTextChanged: if (pane.dirty && preference.autosave) autosaveTimer.restart()
+                enabled: !pane.busy && pane.loadedKey !== ""
+                readOnly: pane.loadedKey !== pane.targetKey
+                wrapMode: TextEdit.Wrap
+                textFormat: TextEdit.PlainText
+                font.family: "monospace"
+                placeholderText: "Configure vault and load daily note"
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) {
+                        pane.request("daily-save")
+                        event.accepted = true
+                    }
+                }
+            }
+        }
+    }
+    Dialog {
+        id: revertDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: "Discard unsaved draft?"
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: editor.text = pane.savedNoteText
+    }
+}
