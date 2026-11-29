@@ -28,7 +28,7 @@ Each day's note is one Marks bookmark with the address `https://marks.nitorel.co
 
 - Auth Worker (`nitorel` repository): scopes `marks:read` and `marks:write` with consent text, and `/api/mcp/marks/{read,write}-context` that require the scope and recorded consent.
 - MCP Worker (`nitorel` repository): the five Marks tools above, forwarding the bearer through the `MARKS_SERVICE` binding to `nitorel-marks-api`.
-- Marks API Worker (`nitorelmarks` repository): bearer routes under `/api/marks/mcp/*` that check the scope with the auth context endpoint, write through the D1 revision check with retries, and record `operation_id` results for idempotent retries.
+- Marks API Worker (`nitorelmarks` repository): bearer routes under `/api/marks/mcp/*` that check the scope with the auth context endpoint, write through the D1 revision check with retries, and record `operation_id` results for idempotent retries. New bookmarks follow the Marks free-plan cap; the auth write context reports Nitorel Pro (`pro: true`) because a bearer request has no session cookie for `/api/entitlement`. At the cap the desktop explains that Nitorel Pro removes the limit.
 
 Deploy order: auth Worker, then the Marks API Worker with its D1 migration, then the MCP Worker. The desktop shows each Marks feature only after the tools are advertised.
 

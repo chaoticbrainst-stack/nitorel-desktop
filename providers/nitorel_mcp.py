@@ -94,6 +94,10 @@ def rpc(token, method, params=None, notification=False):
                 raise McpFailure(msg)
             if msg == "Habit service binding missing.":
                 raise McpFailure(msg)
+            if msg == "Marks upstream HTTP 402":
+                raise McpFailure("Your Marks plan is full. Nitorel Pro removes the limit.")
+            if msg.startswith("Marks upstream HTTP ") and msg[len("Marks upstream HTTP "):] in {"401", "403"}:
+                raise McpFailure("Authorize Nitorel Marks in Settings")
         raise McpFailure("MCP tool failed on server")
     return result
 

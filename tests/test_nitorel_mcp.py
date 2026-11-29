@@ -176,3 +176,14 @@ class MarksDailyPlanner(unittest.TestCase):
         self.assertEqual(data["entries"], [{"id": "e1", "title": "Ödeme", "date": "2026-11-30", "time": None, "completed": False}])
         with self.assertRaises(nitorel_mcp.McpFailure):
             self.run_op(call, "planner-list", {"from": "2026-01-01", "to": "2026-06-01"})
+
+
+class MarksErrors(unittest.TestCase):
+    @patch.object(nitorel_mcp, "http")
+    def test_plan_limit_and_permission_errors_are_explained(self, http):
+        for upstream, message in (("Marks upstream HTTP 402", "Your Marks plan is full. Nitorel Pro removes the limit."),
+                                  ("Marks upstream HTTP 403", "Authorize Nitorel Marks in Settings")):
+            http.return_value = {"id": 1, "result": {"isError": True, "content": [{"type": "text", "text": upstream}]}}
+            with self.assertRaises(nitorel_mcp.McpFailure) as raised:
+                nitorel_mcp.rpc("fixture", "tools/call", {})
+            self.assertEqual(str(raised.exception), message)
