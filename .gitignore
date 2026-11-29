@@ -1,0 +1,12 @@
+# Local secrets and state
+.env
+.env.*
+!.env.example
+*.local.json
+config.local.json
+*.log
+__pycache__/
+.venv/
+.cache/
+*.sqlite*
+.vscode/
