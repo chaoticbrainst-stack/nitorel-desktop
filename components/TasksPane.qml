@@ -15,6 +15,22 @@ PanelFrame {
     property var selectedTask: null
     property bool mutationUncertain: false
     property string validationError: ""
+    property var dueDate: null
+    property bool dueChanged: false
+    property date calendarMonth: new Date()
+    function chooseDate(d) {
+        dueDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hourInput.currentIndex, minuteInput.currentIndex)
+        dueChanged = true
+        calendarVisible.checked = false
+    }
+    function shiftMonth(n) {
+        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth()+n, 1, 12)
+    }
+    function calendarDays() {
+        let d = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1, 12)
+        d.setDate(1 - (d.getDay()+6)%7)
+        return Array.from({length:42}, (_,i) => new Date(d.getFullYear(),d.getMonth(),d.getDate()+i,12))
+    }
     function refresh() { request("list", {}) }
     function request(op, payload) {
         if (busy || (op !== "list" && (stale || mutationUncertain))) return
@@ -61,9 +77,14 @@ PanelFrame {
         selectedTask = task
         titleInput.text = task ? task.title : ""
         projectInput.currentIndex = task ? projects.findIndex(p => p.id === task.projectId) : -1
-        dueInput.text = ""
+        let existing = task && task.due ? new Date(task.due) : null
+        dueDate = existing && !isNaN(existing.getTime()) ? existing : null
+        dueChanged = false
+        calendarMonth = dueDate || new Date()
+        hourInput.currentIndex = dueDate ? dueDate.getHours() : 9
+        minuteInput.currentIndex = dueDate ? dueDate.getMinutes() : 0
+        calendarVisible.checked = false
         priorityInput.currentIndex = task ? Math.max(0,[0,1,3,5].indexOf(Number(task.priority))) : 0
-        clearDue.checked = false
         editor.open()
     }
     Dialog {
@@ -95,8 +116,67 @@ PanelFrame {
                 displayText: pane.selectedTask ? (pane.projectFor(pane.selectedTask.projectId)?.name || "Existing project") : currentIndex < 0 ? "Select a project" : currentText
                 enabled: !pane.busy && !pane.selectedTask
             }
-            TextField { id: dueInput; Layout.fillWidth: true; placeholderText: "Due: YYYY-MM-DD HH:mm (local)"; enabled: !pane.busy && !clearDue.checked }
-            CheckBox { id: clearDue; text: "Remove existing due date"; visible: !!pane.selectedTask; enabled: !pane.busy }
+            RowLayout {
+                Layout.fillWidth: true
+                Button {
+                    id: calendarVisible
+                    Layout.fillWidth: true
+                    checkable: true
+                    text: pane.dueDate ? Qt.formatDateTime(pane.dueDate, "dd MMM yyyy, HH:mm") : "Select due date"
+                    enabled: !pane.busy
+                }
+                Button { text: "Today"; enabled: !pane.busy; onClicked: pane.chooseDate(new Date()) }
+                Button { text: "Clear"; enabled: !pane.busy && pane.dueDate !== null; onClicked: { pane.dueDate = null; pane.dueChanged = true; calendarVisible.checked = false } }
+            }
+            ColumnLayout {
+                visible: calendarVisible.checked
+                Layout.fillWidth: true
+                RowLayout {
+                    Layout.fillWidth: true
+                    Button { text: "‹"; onClicked: pane.shiftMonth(-1) }
+                    Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: Qt.formatDate(pane.calendarMonth,"MMMM yyyy"); color: pane.foreground }
+                    Button { text: "›"; onClicked: pane.shiftMonth(1) }
+                }
+                GridLayout {
+                    columns: 7
+                    Layout.fillWidth: true
+                    Repeater {
+                        model: ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
+                        Text { required property string modelData; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: modelData; color: pane.muted }
+                    }
+                    Repeater {
+                        model: pane.calendarDays()
+                        Button {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            text: String(modelData.getDate())
+                            opacity: modelData.getMonth() === pane.calendarMonth.getMonth() ? 1 : 0.45
+                            highlighted: pane.dueDate !== null && Qt.formatDate(modelData,"yyyy-MM-dd") === Qt.formatDate(pane.dueDate,"yyyy-MM-dd")
+                            onClicked: pane.chooseDate(modelData)
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: pane.dueDate !== null || calendarVisible.checked
+                Text { text: "Time"; color: pane.muted }
+                ComboBox {
+                    id: hourInput
+                    Layout.fillWidth: true
+                    model: Array.from({length:24},(_,i)=>String(i).padStart(2,"0"))
+                    currentIndex: 9
+                    onActivated: if (pane.dueDate) { let d = new Date(pane.dueDate); d.setHours(currentIndex); pane.dueDate = d; pane.dueChanged = true }
+                }
+                Text { text: ":"; color: pane.foreground }
+                ComboBox {
+                    id: minuteInput
+                    Layout.fillWidth: true
+                    model: Array.from({length:60},(_,i)=>String(i).padStart(2,"0"))
+                    onActivated: if (pane.dueDate) { let d = new Date(pane.dueDate); d.setMinutes(currentIndex); pane.dueDate = d; pane.dueChanged = true }
+                }
+            }
             ComboBox { id: priorityInput; Layout.fillWidth: true; model: ["None","Low","Medium","High"]; enabled: !pane.busy }
             Text { id: validation; Layout.fillWidth: true; wrapMode: Text.Wrap; color: pane.foreground; text: pane.stale ? pane.detail + "\nClose and refresh before retrying." : pane.validationError }
             RowLayout {
@@ -106,14 +186,7 @@ PanelFrame {
                     onClicked: {
                         let p = {title: titleInput.text, projectId: pane.selectedTask ? pane.selectedTask.projectId : projectInput.currentValue, priority: [0,1,3,5][priorityInput.currentIndex]}
                         if (pane.selectedTask) p.id = pane.selectedTask.id
-                        if (clearDue.checked) p.due = ""
-                        else if (dueInput.text.trim()) {
-                            let m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(dueInput.text.trim())
-                            if (!m) { pane.validationError = "Use YYYY-MM-DD HH:mm"; return }
-                            let d = new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5])
-                            if (d.getFullYear() !== +m[1] || d.getMonth() !== +m[2]-1 || d.getDate() !== +m[3] || d.getHours() !== +m[4] || d.getMinutes() !== +m[5]) { pane.validationError = "Invalid date"; return }
-                            p.due = d.toISOString().replace(/\.\d{3}Z$/, "Z")
-                        }
+                        if (pane.dueChanged) p.due = pane.dueDate ? pane.dueDate.toISOString().replace(/\.\d{3}Z$/, "Z") : ""
                         pane.request(pane.selectedTask ? "update" : "create", p)
                     }
                 }
