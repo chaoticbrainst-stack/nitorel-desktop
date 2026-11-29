@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # P1: opt-in runtime rule, no persistent Hyprland edits.
 set -euo pipefail
-ws="${1:-9}"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/nitorel-desktop/workspace"
+ws="${1:-}"
+if [[ -z "$ws" ]]; then
+  if [[ -f "$config" ]]; then read -r ws < "$config"; else ws=9; fi
+fi
 [[ "$ws" =~ ^[1-9][0-9]?$ ]] || { echo "Workspace must be 1–99" >&2; exit 2; }
 command -v hyprctl >/dev/null
 command -v jq >/dev/null
@@ -20,7 +24,11 @@ else
 fi
 for i in {1..20}; do
   if hyprctl clients -j | jq -e --argjson ws "$ws" '[.[] | select(.title == "Nitorel Desktop")] | length == 1 and all(.[]; .workspace.id == $ws and .floating == false)' >/dev/null; then
-    echo "Verified: one tiled Nitorel window on workspace $ws"
+    mkdir -p "$(dirname "$config")"
+    tmp="$(mktemp "$(dirname "$config")/.workspace.XXXXXX")"
+    printf '%s\n' "$ws" > "$tmp"
+    mv -f -- "$tmp" "$config"
+    echo "Verified: one tiled Nitorel window on workspace $ws (preference saved)"
     exit 0
   fi
   sleep .5
