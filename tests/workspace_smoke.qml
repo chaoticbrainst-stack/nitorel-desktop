@@ -65,7 +65,9 @@ ShellRoot {
             if (step === 3) {
                 if (!dump.loaded && attempts++ < 30) return
                 if (!check(dump.selectedList === "" && dump.notes.length === 1 && dump.notes[0].id === "i1", "Dump inbox loaded: " + dump.detail) ||
-                    !check(JSON.stringify(dump.lists) === '["Work","Reading"]', "Dump list names loaded")) return
+                    !check(dump.lists.length === 10 && dump.lists[0] === "Work" && dump.lists[5] === "Öğren", "Dump list names loaded") ||
+                    !check(dump.displayText(dump.notes[0].text) === "Inbox thought" && dump.hashtags(dump.notes[0].text)[0] === "#idea", "Dump tags split from text") ||
+                    !check(JSON.stringify(dump.tags) === '["idea"]', "Dump tag suggestions loaded")) return
                 dump.selectList("Work")
                 attempts = 0
                 step++
@@ -76,13 +78,14 @@ ShellRoot {
                 if (!check(dump.notes.length === 1 && dump.notes[0].id === "w1", "Dump list notes loaded: " + dump.detail) ||
                     !check(dump.displayText(dump.notes[0].text) === "Ship release", "current list link hidden")) return
                 dump.selectList("")
+                if (!check(dump.loaded && dump.notes[0].id === "i1", "cached Inbox shown without waiting")) return
                 dump.selectList("Work")
                 attempts = 0
                 step++
                 return
             }
             if (step === 5) {
-                if (!(dump.loaded && dump.loadedList === "Work" && !dump.busy) && attempts++ < 30) return
+                if (!(dump.loaded && dump.loadedList === "Work" && !dump.reading) && attempts++ < 30) return
                 if (!check(dump.selectedList === "Work" && dump.notes[0].id === "w1", "rapid list switch settles on latest list")) return
                 dump.draft = "Smoke capture"
                 dump.submit()

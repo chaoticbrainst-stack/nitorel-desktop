@@ -50,7 +50,7 @@ elif script == "nitorel_mcp.py" and operation == "dump-list":
             capture = json.load(saved)
         notes.setdefault(capture["list"], []).insert(0, {"id": "new", "text": capture["text"], "createdAt": now})
     items = notes.get(name, [])
-    data = {"data": {"list": name, "count": len(items), "items": items, "lists": ["Work", "Reading"], "tags": ["idea"]}}
+    data = {"data": {"list": name, "count": len(items), "items": items, "lists": ["Work", "Reading", "Yapılacak", "Fikir", "27in27", "Öğren", "Podcast", "Kitap", "Seyahat", "Alışveriş"], "tags": ["idea"]}}
 elif script == "nitorel_mcp.py" and operation == "dump-capture":
     payload = json.loads(sys.stdin.read())
     with open(os.environ["NITOREL_FIXTURE_DUMP"], "w") as saved:
