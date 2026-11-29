@@ -8,6 +8,7 @@ PanelFrame {
     id: pane
     property var tasks: []
     property string updated: ""
+    property bool stale: false
     function refresh() {
         if (busy) return
         busy = true
@@ -22,13 +23,16 @@ PanelFrame {
             try {
                 let response = JSON.parse(output.text)
                 if (code !== 0 || !response.ok) {
+                    pane.stale = true
                     pane.detail = (pane.updated ? "Stale · " : "") + (response.error || "Request failed")
                     return
                 }
+                pane.stale = false
                 pane.tasks = response.items
                 pane.updated = new Date().toLocaleTimeString()
                 pane.detail = pane.tasks.length + " open tasks · " + pane.updated
             } catch (e) {
+                pane.stale = true
                 pane.detail = "Invalid provider response"
             }
         }
