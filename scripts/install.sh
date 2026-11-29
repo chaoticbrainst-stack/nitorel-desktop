@@ -30,8 +30,10 @@ mkdir -p "$dest/components"
 install -m 644 "$src/components/PanelFrame.qml" "$src/components/CapturePane.qml" "$src/components/VaultPane.qml" "$src/components/TasksPane.qml" "$dest/components/"
 mkdir -p "$dest/providers"
 install -m 644 "$src/providers/vault.py" "$src/providers/ticktick.py" "$dest/providers/"
-omarchy-restart-shell
-for attempt in {1..15}; do
+if ! omarchy-restart-shell; then
+  echo "Warning: shell restart reported failure; checking plugin IPC readiness before continuing." >&2
+fi
+for attempt in {1..30}; do
   if omarchy-shell shell rescanPlugins && omarchy-plugin-enable "$id"; then
     echo "Installed. Switch to desired workspace manually, then run:"
     echo "omarchy-shell shell summon $id '{}'"
@@ -39,5 +41,8 @@ for attempt in {1..15}; do
   fi
   sleep 1
 done
-echo "Plugin activation not confirmed. Run scripts/diagnose.sh." >&2
+echo "Plugin activation not confirmed. Run scripts/diagnose.sh; do not run workspace.sh until activation succeeds." >&2
+if [[ -n "${backup:-}" ]]; then
+  echo "Previous plugin files preserved at: $backup" >&2
+fi
 exit 1
