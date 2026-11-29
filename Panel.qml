@@ -39,7 +39,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: "nitorel."; color: "#e3e6e7"; font.pixelSize: 26; font.bold: true }
-                Text { text: "Desktop / MVP 0.1"; color: "#a0a9af"; font.pixelSize: 14 }
+                Text { text: "Desktop / MVP 0.2"; color: "#a0a9af"; font.pixelSize: 14 }
                 Item { Layout.fillWidth: true }
                 UI.NitorelLink { id: nitorelLink }
                 Rectangle {
@@ -75,7 +75,7 @@ Item {
                     UI.LocalCapturePane { caption: "Hermes draft"; vaultPath: vaultPane.configured ? vaultPane.vaultPath : ""; onSaved: vaultPane.restore(); Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "MVP 0.1 • TickTick · Planner / Habit read-only · Obsidian local capture · Hermes draft only"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "MVP 0.2 • TickTick · Planner / Habit read-only · Obsidian local capture · Hermes draft only"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
