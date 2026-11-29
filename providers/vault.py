@@ -91,15 +91,27 @@ def execute(root, operation, value=""):
                 if p.suffix.lower() == ".md" and not p.is_symlink():
                     items.append(str(p.relative_to(root)))
         return {"items": sorted(items, key=str.casefold)[:2000]}
-    if operation == "read":
-        p = (root/value).resolve(strict=True)
+    if operation in ("read","edit"):
+        data = json.loads(value) if operation == "edit" else {"path":value}
+        relative = Path(data["path"])
+        if relative.is_absolute() or ".." in relative.parts or any(x.startswith(".") for x in relative.parts):
+            raise ValueError("Invalid Markdown path")
+        candidate = root/relative
+        if any((root/Path(*relative.parts[:i])).is_symlink() for i in range(1,len(relative.parts)+1)):
+            raise ValueError("Symlink editing not supported")
+        p = candidate.resolve(strict=True)
         if not p.is_relative_to(root) or p.suffix.lower() != ".md" or not p.is_file():
             raise ValueError("Invalid Markdown path")
-        with p.open("r", encoding="utf-8") as f:
-            body = f.read(200001)
-        if len(body)>200000:
-            raise ValueError("Note exceeds preview limit")
-        return {"content":body}
+        current = read_daily(p)
+        if operation == "read":
+            return current
+        body = data["content"]
+        if not isinstance(body,str) or len(body)>200000:
+            raise ValueError("Invalid note content")
+        if current["revision"] != data["revision"]:
+            raise ValueError("Note changed outside Nitorel. Draft retained.")
+        atomic_write(p,body)
+        return {"revision":revision(body)}
     if operation == "capture":
         if not value.strip() or len(value)>100000:
             raise ValueError("Invalid capture length")
@@ -116,7 +128,7 @@ def execute(root, operation, value=""):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("vault")
-    parser.add_argument("operation", choices=["list","read","capture","settings","configure","daily-read","daily-save"])
+    parser.add_argument("operation", choices=["list","read","edit","capture","settings","configure","daily-read","daily-save"])
     parser.add_argument("value", nargs="?", default="")
     args=parser.parse_args()
     try:
