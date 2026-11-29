@@ -12,6 +12,7 @@ PanelFrame {
     property string operation: "list"
     property var selectedTask: null
     property bool mutationUncertain: false
+    property string validationError: ""
     function refresh() { request("list", {}) }
     function request(op, payload) {
         if (busy || (op !== "list" && (stale || mutationUncertain))) return
@@ -53,6 +54,7 @@ PanelFrame {
         }
     }
     function edit(task) {
+        validationError = ""
         selectedTask = task
         titleInput.text = task ? task.title : ""
         projectInput.text = task ? task.projectId : ""
@@ -64,6 +66,15 @@ PanelFrame {
     Dialog {
         id: editor
         parent: Overlay.overlay
+        palette.window: pane.surface
+        palette.base: "#252a2e"
+        palette.text: pane.foreground
+        palette.windowText: pane.foreground
+        palette.button: "#30363a"
+        palette.buttonText: pane.foreground
+        palette.placeholderText: pane.muted
+        palette.highlight: "#638a72"
+        palette.highlightedText: "#ffffff"
         anchors.centerIn: parent
         width: Math.min(420, parent.width - 24)
         modal: true
@@ -76,7 +87,7 @@ PanelFrame {
             TextField { id: dueInput; Layout.fillWidth: true; placeholderText: "Due: YYYY-MM-DD HH:mm (local)"; enabled: !pane.busy && !clearDue.checked }
             CheckBox { id: clearDue; text: "Remove existing due date"; visible: !!pane.selectedTask; enabled: !pane.busy }
             ComboBox { id: priorityInput; Layout.fillWidth: true; model: ["None","Low","Medium","High"]; enabled: !pane.busy }
-            Text { id: validation; Layout.fillWidth: true; wrapMode: Text.Wrap; color: pane.foreground; text: pane.stale ? "Request failed or uncertain. Close and refresh before retrying." : "" }
+            Text { id: validation; Layout.fillWidth: true; wrapMode: Text.Wrap; color: pane.foreground; text: pane.stale ? pane.detail + "\nClose and refresh before retrying." : pane.validationError }
             RowLayout {
                 Button {
                     text: "Save"
@@ -87,9 +98,9 @@ PanelFrame {
                         if (clearDue.checked) p.due = ""
                         else if (dueInput.text.trim()) {
                             let m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(dueInput.text.trim())
-                            if (!m) { validation.text = "Use YYYY-MM-DD HH:mm"; return }
+                            if (!m) { pane.validationError = "Use YYYY-MM-DD HH:mm"; return }
                             let d = new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5])
-                            if (d.getFullYear() !== +m[1] || d.getMonth() !== +m[2]-1 || d.getDate() !== +m[3] || d.getHours() !== +m[4] || d.getMinutes() !== +m[5]) { validation.text = "Invalid date"; return }
+                            if (d.getFullYear() !== +m[1] || d.getMonth() !== +m[2]-1 || d.getDate() !== +m[3] || d.getHours() !== +m[4] || d.getMinutes() !== +m[5]) { pane.validationError = "Invalid date"; return }
                             p.due = d.toISOString().replace(/\.\d{3}Z$/, "Z")
                         }
                         pane.request(pane.selectedTask ? "update" : "create", p)
@@ -102,6 +113,15 @@ PanelFrame {
     Dialog {
         id: confirmDelete
         parent: Overlay.overlay
+        palette.window: pane.surface
+        palette.base: "#252a2e"
+        palette.text: pane.foreground
+        palette.windowText: pane.foreground
+        palette.button: "#30363a"
+        palette.buttonText: pane.foreground
+        palette.placeholderText: pane.muted
+        palette.highlight: "#638a72"
+        palette.highlightedText: "#ffffff"
         anchors.centerIn: parent
         modal: true
         title: "Delete TickTick task?"
