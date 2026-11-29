@@ -6,7 +6,7 @@ dest="$HOME/.config/omarchy/plugins/$id"
 for cmd in omarchy-plugin-enable omarchy-plugin-disable omarchy-shell omarchy-restart-shell python3; do
   command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }
 done
-for f in manifest.json Panel.qml WorkspaceTile.qml components/PanelFrame.qml components/CapturePane.qml components/VaultPane.qml providers/vault.py providers/ticktick.py components/TasksPane.qml components/PlannerPane.qml components/DailyPane.qml components/NitorelLink.qml providers/nitorel_mcp.py; do
+for f in manifest.json Panel.qml WorkspaceTile.qml components/PanelFrame.qml components/CapturePane.qml components/VaultPane.qml providers/vault.py providers/ticktick.py components/TasksPane.qml components/PlannerPane.qml components/DailyPane.qml components/NitorelLink.qml providers/nitorel_mcp.py components/HabitPane.qml; do
   test -f "$src/$f" || { echo "Missing $f" >&2; exit 1; }
 done
 python3 - "$src/manifest.json" <<'PY'
@@ -27,7 +27,7 @@ fi
 mkdir -p "$dest"
 install -m 644 "$src/manifest.json" "$src/Panel.qml" "$src/WorkspaceTile.qml" "$dest/"
 mkdir -p "$dest/components"
-install -m 644 "$src/components/PanelFrame.qml" "$src/components/CapturePane.qml" "$src/components/VaultPane.qml" "$src/components/TasksPane.qml" "$src/components/PlannerPane.qml" "$src/components/DailyPane.qml" "$src/components/NitorelLink.qml" "$dest/components/"
+install -m 644 "$src/components/PanelFrame.qml" "$src/components/CapturePane.qml" "$src/components/VaultPane.qml" "$src/components/TasksPane.qml" "$src/components/PlannerPane.qml" "$src/components/DailyPane.qml" "$src/components/NitorelLink.qml" "$src/components/HabitPane.qml" "$dest/components/"
 mkdir -p "$dest/providers"
 install -m 644 "$src/providers/vault.py" "$src/providers/ticktick.py" "$src/providers/nitorel_mcp.py" "$dest/providers/"
 if ! omarchy-restart-shell; then
