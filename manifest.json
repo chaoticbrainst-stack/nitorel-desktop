@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "com.nitorel.desktop",
+  "name": "Nitorel Desktop",
+  "version": "0.1.0",
+  "author": "Ahmet Canal",
+  "license": "MIT",
+  "description": "Experimental native personal workspace for Omarchy.",
+  "kinds": [
+    "panel"
+  ],
+  "entryPoints": {
+    "panel": "Panel.qml"
+  },
+  "keepLoaded": true
+}
