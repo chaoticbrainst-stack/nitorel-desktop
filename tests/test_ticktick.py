@@ -1,5 +1,5 @@
 import unittest
-from providers.ticktick import normalize, command_for
+from providers.ticktick import normalize, command_for, normalize_projects
 
 class NormalizeTests(unittest.TestCase):
     def test_list(self):
@@ -15,7 +15,13 @@ class NormalizeTests(unittest.TestCase):
 
 class CommandTests(unittest.TestCase):
     def test_create(self):
-        self.assertEqual(command_for("create",{"title":"Example","priority":3}),["task","create","--title=Example","--priority=3","--json"])
+        self.assertEqual(command_for("create",{"title":"Example","projectId":"p","priority":3}),["task","create","--project=p","--title=Example","--priority=3","--json"])
+    def test_create_requires_project(self):
+        with self.assertRaises(ValueError):
+            command_for("create",{"title":"Example"})
+    def test_projects(self):
+        self.assertEqual(normalize_projects([{"id":"p","name":"Project","kind":"TASK"},{"id":"n","name":"Notes","kind":"NOTE"}])[0]["id"],"p")
+        self.assertEqual(len(normalize_projects([{"id":"n","name":"Notes","kind":"NOTE"}])),0)
     def test_update(self):
         args=command_for("update",{"id":"t","projectId":"p","title":"Example","due":""})
         self.assertIn("--due-date=null",args)
