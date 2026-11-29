@@ -10,7 +10,15 @@ PanelFrame {
     property string dailyFolder: ""
     property bool configured: false
     property bool initialized: false
-    function restore() { if (!initialized && !busy) { initialized = true; request("settings", "") } }
+    function restore() { if (!initialized && !busy) { initialized = true; request("settings", "") } else if (initialized) refreshList() }
+    property bool refreshPending: false
+    function refreshList() {
+        if (!configured) return
+        if (busy) { refreshPending = true; return }
+        refreshPending = false
+        request("list", "")
+    }
+    onBusyChanged: if (!busy && refreshPending) Qt.callLater(function() { pane.refreshList() })
     property var notes: []
     property string activeNote: ""
     property string operation: ""
@@ -85,7 +93,11 @@ PanelFrame {
             }
         }
         TextField { id: folderInput; Layout.fillWidth: true; placeholderText: "Daily folder (relative; blank = vault root)"; enabled: !pane.busy }
-        TextField { id: filter; Layout.fillWidth: true; placeholderText: "Filter Markdown files" }
+        RowLayout {
+            Layout.fillWidth: true
+            TextField { id: filter; Layout.fillWidth: true; placeholderText: "Filter Markdown files" }
+            Button { text: "Refresh"; enabled: pane.configured && !pane.busy; onClicked: pane.refreshList() }
+        }
         ListView {
             Layout.fillWidth: true
             Layout.fillHeight: true
