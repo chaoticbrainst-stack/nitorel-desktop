@@ -66,11 +66,11 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 32
-                    WorkspaceTile { caption: "Obsidian"; detail: "Vault not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
+                    UI.VaultPane { caption: "Obsidian"; detail: "Choose your vault"; Layout.fillWidth: true; Layout.fillHeight: true }
                     UI.CapturePane { caption: "Hermes"; detail: "Command draft — gateway not connected"; Layout.fillWidth: true; Layout.fillHeight: true }
                 }
             }
-            Text { text: "P2 • Native editing preview • No provider requests"; color: "#a0a9af"; font.pixelSize: 12 }
+            Text { text: "P2 • Local vault preview • Other providers disconnected"; color: "#a0a9af"; font.pixelSize: 12 }
         }
     }
 }
