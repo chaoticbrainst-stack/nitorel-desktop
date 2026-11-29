@@ -7,13 +7,17 @@ import Quickshell.Io
 PanelFrame {
     id: pane
     property string vaultPath: ""
+    property string dailyFolder: ""
+    property bool configured: false
+    property bool initialized: false
+    function restore() { if (!initialized && !busy) { initialized = true; request("settings", "") } }
     property var notes: []
     property string activeNote: ""
     property string operation: ""
     property string submittedText: ""
     property string adapterPath: Qt.resolvedUrl("../providers/vault.py").toString().replace(/^file:\/\//, "")
     function request(op, value) {
-        if (busy || !vaultPath.trim()) return
+        if (busy || (op !== "settings" && !vaultPath.trim())) return
         operation = op
         busy = true
         detail = ""
@@ -31,7 +35,15 @@ PanelFrame {
                     pane.detail = result.error || "Vault request failed"
                     return
                 }
-                if (pane.operation === "list") {
+                if (pane.operation === "settings" || pane.operation === "configure") {
+                    pane.vaultPath = result.vault
+                    pane.dailyFolder = result.dailyFolder
+                    pathInput.text = result.vault
+                    folderInput.text = result.dailyFolder
+                    pane.configured = !!result.vault
+                    if (pane.configured) Qt.callLater(function() { pane.request("list", "") })
+                    else pane.detail = "Choose your vault"
+                } else if (pane.operation === "list") {
                     pane.notes = result.items
                     pane.detail = result.items.length + " Markdown files"
                 } else if (pane.operation === "read") {
@@ -58,20 +70,21 @@ PanelFrame {
                 placeholderText: "Absolute vault path"
                 text: pane.vaultPath
                 enabled: !pane.busy
-                onEditingFinished: pane.vaultPath = text
             }
             Button {
                 text: "Load"
                 enabled: !pane.busy
                 onClicked: {
+                    pane.configured = false
                     pane.vaultPath = pathInput.text
                     pane.notes = []
                     pane.activeNote = ""
                     preview.clear()
-                    pane.request("list", "")
+                    pane.request("configure", folderInput.text)
                 }
             }
         }
+        TextField { id: folderInput; Layout.fillWidth: true; placeholderText: "Daily folder (relative; blank = vault root)"; enabled: !pane.busy }
         TextField { id: filter; Layout.fillWidth: true; placeholderText: "Filter Markdown files" }
         ListView {
             Layout.fillWidth: true
@@ -112,7 +125,7 @@ PanelFrame {
         }
         Button {
             text: "Create note"
-            enabled: !pane.busy && pane.vaultPath.trim().length > 0 && capture.text.trim().length > 0
+            enabled: !pane.busy && pane.configured && capture.text.trim().length > 0
             onClicked: {
                 pane.submittedText = capture.text
                 pane.request("capture", capture.text)
