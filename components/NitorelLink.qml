@@ -6,6 +6,9 @@ import Quickshell.Io
 
 RowLayout {
     id: link
+    palette.button: "#30363a"
+    palette.buttonText: "#e3e6e7"
+    palette.windowText: "#e3e6e7"
     property bool connected: false
     property bool busy: false
     property string accountName: ""
@@ -20,6 +23,40 @@ RowLayout {
     property string sentTo: ""
     property bool plannerLoaded: false
     property bool plannerStale: false
+    property var habits: []
+    property string habitDate: ""
+    property string habitStatus: "Not loaded"
+    property bool habitLoaded: false
+    property bool habitPending: false
+    property bool plannerPending: false
+    function refreshHabits() {
+        if (!connected) return
+        habitPending = true
+        drain()
+    }
+    function drain() {
+        if (busy || !connected) return
+        if (plannerPending && rangeFrom && rangeTo) {
+            plannerPending = false
+            sentFrom = rangeFrom
+            sentTo = rangeTo
+            request("planner",[sentFrom,sentTo])
+        } else if (habitPending) {
+            habitPending = false
+            habitDate = Qt.formatDate(new Date(),"yyyy-MM-dd")
+            habitStatus = "Loading…"
+            habitLoaded = false
+            habits = []
+            request("habits",[habitDate])
+        }
+    }
+    onConnectedChanged: if (!connected) {
+        habits = []
+        habitLoaded = false
+        habitPending = false
+        plannerPending = false
+        habitStatus = "Connect Nitorel"
+    }
     function request(op, args) {
         if (busy) return
         operation = op
@@ -30,14 +67,10 @@ RowLayout {
     function loadRange(from, to) {
         rangeFrom = from
         rangeTo = to
-        if (connected && !busy && from && to) {
-            sentFrom = from
-            sentTo = to
-            request("planner",[from,to])
-        }
+        if (connected && from && to) { plannerPending = true; drain() }
     }
     function refresh() {
-        if (connected) loadRange(rangeFrom,rangeTo)
+        if (connected) { habitPending = true; loadRange(rangeFrom,rangeTo); drain() }
         else request("account",[])
     }
     Process {
@@ -48,6 +81,11 @@ RowLayout {
             try {
                 let r = JSON.parse(output.text)
                 if (code !== 0 || !r.ok) {
+                    if (link.operation === "habits") {
+                        link.habitStatus = r.error || "Habit request failed"
+                        Qt.callLater(link.drain)
+                        return
+                    }
                     link.message = r.error || "MCP request failed"
                     if (link.operation === "planner") link.plannerStale = true
                     else if (link.operation !== "disconnect") {
@@ -55,6 +93,7 @@ RowLayout {
                         link.entries = []
                         link.plannerLoaded = false
                     }
+                    Qt.callLater(link.drain)
                     return
                 }
                 if (link.operation === "disconnect") {
@@ -67,7 +106,8 @@ RowLayout {
                     link.connected = true
                     link.accountName = r.data.name || "Nitorel account"
                     link.message = "Nitorel connected"
-                    Qt.callLater(function() { link.loadRange(link.rangeFrom,link.rangeTo) })
+                    link.habitPending = true
+                    link.plannerPending = true
                 } else if (link.operation === "planner") {
                     link.entries = r.data.entries || []
                     link.loadedFrom = link.sentFrom
@@ -75,13 +115,17 @@ RowLayout {
                     link.plannerLoaded = true
                     link.plannerStale = false
                     link.message = "Nitorel connected"
-                    if (link.rangeFrom !== link.sentFrom || link.rangeTo !== link.sentTo)
-                        Qt.callLater(function() { link.loadRange(link.rangeFrom,link.rangeTo) })
+                    if (link.rangeFrom !== link.sentFrom || link.rangeTo !== link.sentTo) link.plannerPending = true
+                } else if (link.operation === "habits") {
+                    link.habits = r.data.habits
+                    link.habitLoaded = true
+                    link.habitStatus = "Loaded · " + link.habitDate
                 }
             } catch(e) {
-                link.message = "Invalid MCP response"
-                link.plannerStale = true
+                if (link.operation === "habits") link.habitStatus = "Invalid Habit response"
+                else { link.message = "Invalid MCP response"; link.plannerStale = true }
             }
+            Qt.callLater(link.drain)
         }
     }
     Text {
