@@ -11,7 +11,7 @@ if [[ -n "$mode" && "$mode" != --check ]]; then
   exit 2
 fi
 
-components=(AccountPage Avatar CalendarPane CommandPalette ContourPane DailyPane DumpPane HabitPane MarksPane NitorelLink
+components=(AccountPage Avatar CalendarPane CommandPalette ContourPane DailyPane DumpPane HabitPane MarksLibrary MarksPane NitorelLink
   PanelFrame PlannerPane ProviderProcess TasksPane WorkspaceButton WorkspaceEditor WorkspaceField WorkspaceSelect WorkspaceSettings)
 providers=(calendar_provider common contour nitorel_mcp tasks ticktick workspace)
 files=(manifest.json Panel.qml BarWidget.qml scripts/workspace.sh assets/nitorel-logo.svg)
