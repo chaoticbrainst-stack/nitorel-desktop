@@ -258,8 +258,8 @@ Dialog {
                     onClicked: settings.nitorelAuthorize("habit")
                 }
                 WorkspaceButton {
-                    visible: settings.nitorelCapabilities.dumpWriteOffered === true && !settings.nitorelCapabilities.dumpWrite
-                    text: strings.t("Authorize Dump capture")
+                    visible: settings.nitorelCapabilities.dumpOffered === true && !(settings.nitorelCapabilities.dumpRead && settings.nitorelCapabilities.dumpWrite)
+                    text: strings.t("Authorize Nitorel Dump")
                     onClicked: settings.nitorelAuthorize("dump")
                 }
                 WorkspaceButton {

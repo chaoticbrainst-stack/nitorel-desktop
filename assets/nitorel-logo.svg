@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <pattern id="d" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.5" fill="#cfc4b1"/></pattern>
+    <linearGradient id="p" x1="0" y1="8" x2="0" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fbf6ec"/><stop offset="1" stop-color="#efe4cf"/></linearGradient>
+  </defs>
+  <rect x="6" y="9" width="52" height="52" rx="14" fill="url(#p)"/>
+  <rect x="6" y="9" width="52" height="52" rx="14" fill="url(#d)"/>
+  <rect x="6" y="9" width="52" height="52" rx="14" stroke="#1b1712" stroke-width="2.4"/>
+  <path d="M42 9v15l3.6-2.9 3.6 2.9V9z" fill="#f2c48d" stroke="#1b1712" stroke-width="1.6" stroke-linejoin="round"/>
+  <g stroke="#7f8696" stroke-width="2.8" stroke-linecap="round"><path d="M16 13V7.5a2.8 2.8 0 0 1 5.6 0V13"/><path d="M26 13V7.5a2.8 2.8 0 0 1 5.6 0V13"/></g>
+  <ellipse cx="22.5" cy="35" rx="4.4" ry="5" fill="#1b1712"/><ellipse cx="41.5" cy="35" rx="4.4" ry="5" fill="#1b1712"/>
+  <circle cx="24.2" cy="33.2" r="1.6" fill="#fff"/><circle cx="43.2" cy="33.2" r="1.6" fill="#fff"/>
+  <ellipse cx="15.5" cy="44" rx="3.6" ry="2.2" fill="#f0a9b0"/><ellipse cx="48.5" cy="44" rx="3.6" ry="2.2" fill="#f0a9b0"/>
+  <path d="M27 44.5c2.8 3.4 7.2 3.4 10 0" stroke="#1b1712" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

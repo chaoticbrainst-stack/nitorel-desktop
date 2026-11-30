@@ -17,7 +17,11 @@ class NitorelContracts(unittest.TestCase):
         no_read = nitorel_mcp.account_details({"scope": "habit:write dump:write"}, "fixture", {})["capabilities"]
         self.assertFalse(no_read["dumpRead"])
         self.assertTrue(no_read["dumpWrite"])
+        no_scope = nitorel_mcp.account_details({"scope": ""}, "fixture", {})["capabilities"]
+        self.assertTrue(no_scope["dumpOffered"])
+        self.assertFalse(no_scope["dumpRead"] or no_scope["dumpWrite"])
         rpc.return_value = {"tools": []}
+        self.assertFalse(nitorel_mcp.account_details({"scope": ""}, "fixture", {})["capabilities"]["dumpOffered"])
         self.assertFalse(nitorel_mcp.account_details({"scope": "dump:read dump:write"}, "fixture", {})["capabilities"]["dumpWrite"])
 
     @patch.object(nitorel_mcp, "active_session", return_value={"access_token": "fixture", "scope": "habit:write"})

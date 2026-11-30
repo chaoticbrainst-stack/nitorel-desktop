@@ -21,6 +21,19 @@ export NITOREL_FIXTURE_DAY="$(date +%F)"
 export NITOREL_FIXTURE_DUMP="$scratch/dump-capture.json"
 export NITOREL_FIXTURE_HABIT="$scratch/habit-checked"
 export NITOREL_FIXTURE_STATE="$scratch/fixture-state"
+export NITOREL_FIXTURE_CONTOUR="$scratch/contour"
+mkdir -p "$NITOREL_FIXTURE_CONTOUR"
+python3 - "$NITOREL_FIXTURE_CONTOUR/flow.contour" <<'BOARD'
+import json, sys
+elements = [{"id": "a", "type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 50},
+            {"id": "ta", "type": "text", "containerId": "a", "text": "Sign in"},
+            {"id": "b", "type": "diamond", "x": 300, "y": 0, "width": 100, "height": 50},
+            {"id": "tb", "type": "text", "containerId": "b", "text": "Valid?"},
+            {"id": "e", "type": "arrow", "startBinding": {"elementId": "a"}, "endBinding": {"elementId": "b"}, "endArrowhead": "arrow"}]
+json.dump({"type": "contour-board", "schemaVersion": 1, "boardId": "b", "title": "Sign-in flow", "updatedAt": "2026-11-30T08:00:00Z",
+           "engine": {"name": "excalidraw", "package": "@excalidraw/excalidraw"}, "scene": {"elements": elements, "appState": {}, "files": {}},
+           "contour": {"contextVersion": 2}}, open(sys.argv[1], "w"))
+BOARD
 mkdir -p "$NITOREL_FIXTURE_STATE"
 export NITOREL_SCREENSHOT_PATH="${1:-}"
 if [[ -n "$NITOREL_SCREENSHOT_PATH" ]]; then
@@ -45,7 +58,7 @@ elif script == "tasks.py" and operation == "list":
                       {"id": "2", "title": "Prepare afternoon notes", "due": day+"T15:30:00", "projectId": "design", "priority": 1}],
             "projects": [{"id": "design", "name": "Product"}], "capabilities": {"create": True, "undo": True}}
 elif script == "nitorel_mcp.py" and operation == "account":
-    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True, "habitWrite": True, "dumpRead": True, "dumpWrite": True, "plannerRead": True, "marksOffered": True, "marksRead": True, "marksWrite": True, "dailyRead": True, "dailyWrite": True}}}
+    data = {"data": {"name": "Deniz Yılmaz", "email": "deniz@example.com", "pro": True, "capabilities": {"habitRead": True, "habitWrite": True, "habitWriteOffered": True, "dumpOffered": True, "dumpWriteOffered": True, "dumpRead": True, "dumpWrite": True, "plannerRead": True, "marksOffered": True, "marksRead": True, "marksWrite": True, "dailyRead": True, "dailyWrite": True}}}
 elif script == "nitorel_mcp.py" and operation == "dump-list":
     import time
     name = json.loads(sys.stdin.read() or "{}").get("list", "")

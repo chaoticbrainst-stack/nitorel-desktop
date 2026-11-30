@@ -120,6 +120,7 @@ def account_details(session, token, account):
         "habitWriteOffered": "check_in_habit" in supported,
         "habitWrite": "check_in_habit" in supported and "habit:write" in granted,
         "dumpRead": "get_dump_inbox" in supported and "dump:read" in granted,
+        "dumpOffered": bool({"get_dump_inbox", "capture_dump_note"} & supported),
         "dumpWriteOffered": "capture_dump_note" in supported,
         "dumpWrite": "capture_dump_note" in supported and "dump:write" in granted,
         "plannerRead": "list_planner_entries" in supported,
