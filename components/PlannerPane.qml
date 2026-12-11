@@ -3,7 +3,7 @@ import qs.Commons as Commons
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Nitorel Planner (day.nitorel.com): the next seven days, read-only.
+// Nitorel Day (day.nitorel.com Planner): the next seven days, read-only.
 PanelFrame {
     id: pane
     required property var account
@@ -104,12 +104,6 @@ PanelFrame {
                 color: pane.muted
                 font.pixelSize: 11
                 font.bold: true
-            }
-            WorkspaceButton {
-                subtle: true
-                font.pixelSize: 11
-                text: pane.strings.t("Open Planner")
-                onClicked: Qt.openUrlExternally("https://day.nitorel.com")
             }
             WorkspaceButton {
                 subtle: true

@@ -7,7 +7,8 @@ import QtCore
 PanelFrame {
     id: pane
     required property var account
-    needsSetup: !account.connected && !account.busy && !canRead
+    readonly property bool offered: account.connected && account.capabilities.dumpOffered === true
+    needsSetup: !account.busy && !canRead && !canWrite && (!account.connected || offered)
     setupPage: 2
     property bool active: false
     // "" is the Inbox (notes without a [[list]] link); other values are server list names.
@@ -65,7 +66,7 @@ PanelFrame {
     Binding {
         target: pane
         property: "detail"
-        value: !pane.canRead && !pane.canWrite ? (!pane.account.connected ? strings.t("Connect Nitorel in Settings") : strings.t("Dump is unavailable on the connected Nitorel service"))
+        value: !pane.canRead && !pane.canWrite ? (!pane.account.connected ? strings.t("Connect Nitorel in Settings") : pane.offered ? strings.t("Authorize Nitorel Dump in Settings") : strings.t("Dump is unavailable on the connected Nitorel service"))
             : pane.message !== "" ? pane.message
             : !pane.canRead ? strings.t("Authorize Dump read access in Settings to browse notes")
             : pane.loaded ? pane.strings.tn("%1 · %2 notes", pane.noteCount).arg(pane.scopeName).arg(Commons.I18n.formatNumber(pane.noteCount))

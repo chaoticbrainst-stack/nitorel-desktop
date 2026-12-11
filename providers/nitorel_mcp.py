@@ -111,8 +111,29 @@ def call(token, name, args):
 SCOPES = {"habit": ("habit:write",), "dump": ("dump:read", "dump:write"), "marks": ("marks:read", "marks:write")}
 
 
+def tool_properties(tools, name):
+    """The input properties a tool advertises; newer servers add fields the desktop can then use."""
+    for tool in tools:
+        if isinstance(tool, dict) and tool.get("name") == name:
+            schema = tool.get("inputSchema")
+            properties = schema.get("properties") if isinstance(schema, dict) else None
+            return properties if isinstance(properties, dict) else {}
+    return {}
+
+
+def marks_library_offered(tools):
+    view = tool_properties(tools, "list_marks").get("view")
+    views = view.get("enum") if isinstance(view, dict) else None
+    listing = tool_properties(tools, "list_marks")
+    return isinstance(views, list) and {"read", "archive"} <= set(views) and {"tag", "offset"} <= set(listing)
+
+
+def marks_edit_offered(tools):
+    return {"title", "note", "tags", "collection_id"} <= set(tool_properties(tools, "update_mark"))
+
+
 def account_details(session, token, account):
-    tools = rpc(token, "tools/list").get("tools", [])
+    tools = [tool for tool in rpc(token, "tools/list").get("tools", []) if isinstance(tool, dict)]
     supported = {tool.get("name") for tool in tools}
     granted = set((session.get("scope") or "").split())
     return {**account, "capabilities": {
@@ -120,12 +141,16 @@ def account_details(session, token, account):
         "habitWriteOffered": "check_in_habit" in supported,
         "habitWrite": "check_in_habit" in supported and "habit:write" in granted,
         "dumpRead": "get_dump_inbox" in supported and "dump:read" in granted,
+        "dumpOffered": bool({"get_dump_inbox", "capture_dump_note"} & supported),
         "dumpWriteOffered": "capture_dump_note" in supported,
         "dumpWrite": "capture_dump_note" in supported and "dump:write" in granted,
         "plannerRead": "list_planner_entries" in supported,
         "marksOffered": "list_marks" in supported,
         "marksRead": "list_marks" in supported and "marks:read" in granted,
         "marksWrite": {"save_mark", "update_mark"} <= supported and "marks:write" in granted,
+        # Library views (read, archive, tags, paging) and content edits (title, note, tags, collection).
+        "marksLibrary": "marks:read" in granted and marks_library_offered(tools),
+        "marksEdit": "marks:write" in granted and marks_edit_offered(tools),
         "dailyRead": "get_daily_note" in supported and "marks:read" in granted,
         "dailyWrite": "save_daily_note" in supported and "marks:write" in granted,
     }}
@@ -211,9 +236,9 @@ def operation_key(payload):
 
 DUMP_PAGE = 50
 MARKS_PAGE = 50
-MARK_VIEWS = {"inbox", "read_later", "favorites", "all"}
+MARK_VIEWS = {"inbox", "read_later", "favorites", "read", "archive", "all"}
 MARK_FIELDS = ("id", "url", "title", "description", "note", "domain", "tags", "collectionId",
-               "inbox", "readLater", "read", "favorite", "createdAt", "updatedAt")
+               "inbox", "readLater", "read", "favorite", "archived", "createdAt", "updatedAt")
 
 
 def dump_list_name(value):
@@ -342,15 +367,29 @@ def operation(op, payload):
             if not isinstance(collection, str) or len(collection) > 128:
                 raise ValueError("Invalid Marks collection")
             arguments["collection_id"] = collection
+        tag = payload.get("tag") or ""
+        if tag:
+            if not isinstance(tag, str) or not tag.strip() or len(tag) > 100:
+                raise ValueError("Invalid Marks tag")
+            arguments["tag"] = tag.strip()
+        offset = payload.get("offset", 0)
+        if type(offset) is not int or not 0 <= offset <= 99999:
+            raise ValueError("Invalid Marks page")
+        if offset:
+            arguments["offset"] = offset
         data = call(token, "list_marks", arguments)
         if not isinstance(data.get("items"), list) or type(data.get("count")) is not int:
             raise ValueError("Invalid Marks response")
         items = [{key: item.get(key) for key in MARK_FIELDS} for item in data["items"]
                  if isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("url"), str)]
-        collections = [{"id": item["id"], "name": item["name"]} for item in data.get("collections") or []
+        collections = [{"id": item["id"], "name": item["name"],
+                        "parentId": item.get("parentId") if isinstance(item.get("parentId"), str) else None}
+                       for item in data.get("collections") or []
                        if isinstance(item, dict) and isinstance(item.get("id"), str) and isinstance(item.get("name"), str)][:500]
-        return {"view": view, "collection": collection, "query": query.strip(), "count": data["count"],
-                "items": items, "collections": collections}
+        tags = [{"tag": item["tag"], "count": item["count"]} for item in data.get("tags") or []
+                if isinstance(item, dict) and isinstance(item.get("tag"), str) and type(item.get("count")) is int][:200]
+        return {"view": view, "collection": collection, "tag": tag.strip(), "query": query.strip(), "offset": offset,
+                "count": data["count"], "items": items, "collections": collections, "tags": tags}
     if op == "marks-save":
         require_scope(session, "marks:write")
         url = payload.get("url", "").strip() if isinstance(payload.get("url"), str) else ""
@@ -370,7 +409,30 @@ def operation(op, payload):
     if op == "marks-update":
         require_scope(session, "marks:write")
         changes = {key: payload[key] for key in ("inbox", "read", "read_later", "favorite", "archived") if key in payload}
-        if not changes or not all(type(value) is bool for value in changes.values()) or not isinstance(payload.get("id"), str):
+        if not all(type(value) is bool for value in changes.values()) or not isinstance(payload.get("id"), str):
+            raise ValueError("Invalid Marks update")
+        if "title" in payload:
+            if not isinstance(payload["title"], str) or len(payload["title"]) > 1000:
+                raise McpFailure("Titles are limited to 1,000 characters")
+            changes["title"] = payload["title"].strip()
+        if "note" in payload:
+            if not isinstance(payload["note"], str) or len(payload["note"]) > 100000:
+                raise McpFailure("Notes are limited to 100,000 characters")
+            changes["note"] = payload["note"]
+        if "tags" in payload:
+            tags = payload["tags"]
+            if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
+                raise ValueError("Invalid Marks tags")
+            tags = list(dict.fromkeys(tag.strip().lstrip("#").strip() for tag in tags if tag.strip().lstrip("#").strip()))
+            if len(tags) > 30 or any(len(tag) > 100 for tag in tags):
+                raise McpFailure("Use up to 30 tags of up to 100 characters")
+            changes["tags"] = tags
+        if "collection" in payload:
+            collection = payload["collection"]
+            if collection not in (None, "") and (not isinstance(collection, str) or len(collection) > 128):
+                raise ValueError("Invalid Marks collection")
+            changes["collection_id"] = collection or None
+        if not changes:
             raise ValueError("Invalid Marks update")
         data = call(token, "update_mark", {"id": payload["id"][:128], **changes, "operation_id": operation_key(payload)})
         if data.get("operation_id") != payload["operationId"] or data.get("id") != payload["id"][:128]:
