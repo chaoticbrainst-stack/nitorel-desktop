@@ -23,7 +23,7 @@ ShellRoot {
         onTriggered: {
             const pane = key => panel.allPanes.find(item => item.panelKey === key)
             const calendar = pane("calendar"), daily = pane("daily"), marks = pane("marks"), planner = pane("planner")
-            const dump = pane("dump"), habit = pane("habit"), contour = pane("contour")
+            const dump = pane("dump"), habit = pane("habit"), contour = pane("contour"), library = pane("marksLibrary")
             if (step === 0) {
                 openedAt = Date.now()
                 panel.open("")
@@ -40,7 +40,7 @@ ShellRoot {
                     !check(JSON.stringify(panel.panelOrder) === '["habit","planner","calendar","marks","dump"]', "module order") ||
                     !check(calendar.strip && calendar.events.length === 1, "calendar week strip loaded") ||
                     !check(marks.items.length === 2 && marks.items[0].title === "<b>Read</b> this article", "Marks inbox loaded as plain data: " + marks.detail) ||
-                    !check(marks.collections.length === 1, "Marks collections loaded") ||
+                    !check(marks.collections.length === 2, "Marks collections loaded") ||
                     !check(planner.entries.length === 2 && planner.groups[0].items.length === 2, "Day week loaded: " + planner.detail)) return
                 console.info("NITOREL_FIXTURE_DATA_READY_MS=" + (Date.now() - openedAt))
                 const previousRow = panel.rowFor("habit")
@@ -112,12 +112,39 @@ ShellRoot {
                 if (!contour.board && attempts++ < 30) return
                 if (!check(contour.boards.length === 1 && contour.board.nodes.length === 2 && contour.board.edges.length === 1, "Contour board compiled: " + contour.detail) ||
                     !check(contour.board.markdown.includes("Sign in → Valid?"), "Contour Markdown context")) return
-                panel.go("home")
+                panel.go("marks")
+                if (!check(library.visible && !marks.visible, "Marks page shows the library")) return
                 attempts = 0
                 step++
                 return
             }
             if (step === 8) {
+                if (!(library.loaded && library.selected) && attempts++ < 30) return
+                if (!check(library.views.length === 6 && library.collectionRows.length === 2 && library.collectionRows[1].depth === 1, "library views and collection tree") ||
+                    !check(library.selected.id === library.items[0].id && !library.dirty, "first bookmark selected")) return
+                library.change(library.selected, { favorite: !library.selected.favorite, note: "Library note", tags: ["pkm"], collection: "c2" })
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 9) {
+                if (!(library.selected && library.selected.note === "Library note") && attempts++ < 30) return
+                if (!check(library.selected.collectionId === "c2" && library.selected.tags[0] === "pkm" && !library.dirty, "content edits saved: " + library.detail)) return
+                library.choose("all", "", "pkm")
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 10) {
+                if (!(library.loaded && library.tag === "pkm") && attempts++ < 30) return
+                if (!check(library.items.length === 1 && library.items[0].note === "Library note", "tag filter lists the edited bookmark")) return
+                library.choose("inbox", "", "")
+                panel.go("home")
+                attempts = 0
+                step++
+                return
+            }
+            if (step === 11) {
                 if (!dump.loaded && attempts++ < 30) return
                 if (!check(dump.selectedList === "" && dump.notes.length === 1 && dump.notes[0].id === "i1", "Dump inbox loaded: " + dump.detail) ||
                     !check(dump.lists.length === 10 && dump.lists[0] === "Work" && dump.lists[5] === "Öğren", "Dump list names loaded") ||
@@ -128,7 +155,7 @@ ShellRoot {
                 step++
                 return
             }
-            if (step === 9) {
+            if (step === 12) {
                 if (!(dump.loaded && dump.loadedList === "Work") && attempts++ < 30) return
                 if (!check(dump.notes.length === 1 && dump.notes[0].id === "w1", "Dump list notes loaded: " + dump.detail) ||
                     !check(dump.displayText(dump.notes[0].text) === "Ship release", "current list link hidden")) return
@@ -139,7 +166,7 @@ ShellRoot {
                 step++
                 return
             }
-            if (step === 10) {
+            if (step === 13) {
                 if (!(dump.loaded && dump.loadedList === "Work" && !dump.reading) && attempts++ < 30) return
                 if (!check(dump.selectedList === "Work" && dump.notes[0].id === "w1", "rapid list switch settles on latest list")) return
                 dump.draft = "Smoke capture"
@@ -148,7 +175,7 @@ ShellRoot {
                 step++
                 return
             }
-            if (step === 11) {
+            if (step === 14) {
                 if (!dump.notes.some(note => note.id === "new") && attempts++ < 30) return
                 if (!check(dump.selectedList === "Work" && dump.notes[0].id === "new", "Dump list refreshed after capture: " + dump.detail) ||
                     !check(dump.draft === "", "Dump draft cleared after acknowledged save") ||
@@ -158,7 +185,7 @@ ShellRoot {
                 step++
                 return
             }
-            if (step === 12) {
+            if (step === 15) {
                 if (!(habit.habits[0]?.complete === true) && attempts++ < 30) return
                 if (!check(habit.habits[0].complete === true && habit.doneCount === 1, "Habit check-in acknowledged and refreshed: " + habit.detail)) return
                 dump.selectList("")

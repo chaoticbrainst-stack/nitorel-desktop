@@ -8,6 +8,7 @@
 - The Day page shows the next seven days from Nitorel Day next to the daily note.
 - New Contour page: lists `.contour` and `.excalidraw` boards in a chosen folder, shows their nodes and connections, copies the context as Markdown or Mermaid, and saves it as a new Markdown file beside the board. Boards are only read; nothing is overwritten.
 - The profile menu shows the account and opens Settings, My account and Sign out. Settings opens as a page below the top bar. My account shows the plan and each app's permission, with Authorize buttons for missing ones. Sign out asks first.
+- Nitorelmarks page is a full library: views (Inbox, Read later, Favorites, Read, Archive, All), the nested collection tree and tags on the left, search, paging and link capture in the middle, and the selected bookmark on the right with its status, collection, tags, title and note. Edits save with **Save** or `Ctrl+S`; unsaved edits are kept when you toggle a status and block switching to another bookmark until saved or discarded. Read/Archive views, tags, paging and content edits turn on when the Nitorel server advertises them (nitorelmarks #87, nitorel #530).
 - Dump now says it needs authorization (with a Set up button) when the server offers Dump but the permission was not granted, instead of calling it unavailable.
 
 ## 0.4.0 · Unreleased

@@ -58,7 +58,7 @@ elif script == "tasks.py" and operation == "list":
                       {"id": "2", "title": "Prepare afternoon notes", "due": day+"T15:30:00", "projectId": "design", "priority": 1}],
             "projects": [{"id": "design", "name": "Product"}], "capabilities": {"create": True, "undo": True}}
 elif script == "nitorel_mcp.py" and operation == "account":
-    data = {"data": {"name": "Deniz Yılmaz", "email": "deniz@example.com", "pro": True, "capabilities": {"habitRead": True, "habitWrite": True, "habitWriteOffered": True, "dumpOffered": True, "dumpWriteOffered": True, "dumpRead": True, "dumpWrite": True, "plannerRead": True, "marksOffered": True, "marksRead": True, "marksWrite": True, "dailyRead": True, "dailyWrite": True}}}
+    data = {"data": {"name": "Deniz Yılmaz", "email": "deniz@example.com", "pro": True, "capabilities": {"habitRead": True, "habitWrite": True, "habitWriteOffered": True, "dumpOffered": True, "dumpWriteOffered": True, "dumpRead": True, "dumpWrite": True, "plannerRead": True, "marksOffered": True, "marksRead": True, "marksWrite": True, "marksLibrary": True, "marksEdit": True, "dailyRead": True, "dailyWrite": True}}}
 elif script == "nitorel_mcp.py" and operation == "dump-list":
     import time
     name = json.loads(sys.stdin.read() or "{}").get("list", "")
@@ -103,13 +103,18 @@ elif script == "nitorel_mcp.py" and operation in {"marks-list", "marks-save", "m
     elif operation == "marks-update":
         for mark in marks:
             if mark["id"] == payload["id"]:
-                mark.update({{"read_later": "readLater"}.get(key, key): value for key, value in payload.items() if key not in {"id", "operationId"}})
+                mark.update({{"read_later": "readLater", "collection": "collectionId"}.get(key, key): value for key, value in payload.items() if key not in {"id", "operationId"}})
         data = {"data": {"id": payload["id"], "operation_id": payload["operationId"], "replayed": False}}
     else:
         view = payload.get("view", "inbox")
-        listed = [mark for mark in marks if (view != "inbox" or mark["inbox"]) and (view != "favorites" or mark["favorite"])]
-        data = {"data": {"view": view, "collection": payload.get("collection", ""), "query": payload.get("query", ""), "count": len(listed),
-                         "items": listed, "collections": [{"id": "c1", "name": "Research"}]}}
+        listed = [mark for mark in marks if mark.get("archived", False) == (view == "archive")
+                  and (view != "inbox" or mark["inbox"]) and (view != "favorites" or mark["favorite"])
+                  and (not payload.get("tag") or payload["tag"] in mark["tags"])
+                  and (not payload.get("collection") or mark["collectionId"] in {"c1": {"c1", "c2"}, "c2": {"c2"}}.get(payload["collection"], set()))]
+        data = {"data": {"view": view, "collection": payload.get("collection", ""), "tag": payload.get("tag", ""), "query": payload.get("query", ""),
+                         "offset": payload.get("offset", 0), "count": len(listed), "items": listed,
+                         "collections": [{"id": "c1", "name": "Research", "parentId": None}, {"id": "c2", "name": "Papers", "parentId": "c1"}],
+                         "tags": [{"tag": "pkm", "count": sum("pkm" in mark["tags"] for mark in marks)}]}}
     json.dump(marks, open(state_path, "w"))
 elif script == "nitorel_mcp.py" and operation in {"daily-get", "daily-put"}:
     state_path = os.path.join(os.environ["NITOREL_FIXTURE_STATE"], "daily.json")

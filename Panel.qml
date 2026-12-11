@@ -29,7 +29,7 @@ Item {
             dump: ["dump"],
             habit: ["habit"],
             day: ["planner", "daily"],
-            marks: ["marks"],
+            marks: ["marksLibrary"],
             contour: ["contour"],
             calendar: ["calendar", "tasks"],
             account: ["account"]
@@ -46,7 +46,7 @@ Item {
         })
     // The home summaries, in the order Settings › Workspace lists them.
     readonly property var panels: [habitPane, plannerPane, calendarPane, marksPane, dumpPane]
-    readonly property var allPanes: panels.concat([taskPane, dailyPane, contourPane])
+    readonly property var allPanes: panels.concat([taskPane, dailyPane, contourPane, marksLibrary])
 
     readonly property color appBackground: layoutState.theme === "light" ? "#f6f4ef" : layoutState.theme === "dark" ? "#1b1e22" : Commons.Color.background
     readonly property color appForeground: layoutState.theme === "light" ? "#292934" : layoutState.theme === "dark" ? "#e8e9ec" : Commons.Color.foreground
@@ -242,7 +242,7 @@ Item {
             enabled: root.opened
             onActivated: {
                 root.go("marks");
-                marksPane.focusSearch();
+                marksLibrary.focusSearch();
             }
         }
         Shortcut {
@@ -458,10 +458,10 @@ Item {
                     calendarPane.cursor = new Date();
                 } else if (key === "marks-search") {
                     root.go("marks");
-                    marksPane.focusSearch();
+                    marksLibrary.focusSearch();
                 } else if (key === "marks-add") {
                     root.go("marks");
-                    marksPane.focusAdd();
+                    marksLibrary.focusAdd();
                 } else if (key === "open-daily") {
                     root.go("day");
                     dailyPane.openToday();
@@ -478,6 +478,7 @@ Item {
                     nitorelLink.refresh();
                     plannerPane.refresh();
                     marksPane.refresh();
+                    marksLibrary.refresh();
                     dailyPane.load();
                     contourPane.refresh();
                 }
@@ -782,7 +783,7 @@ Item {
                             id: center
                             columns: 1
                             rowSpacing: 10
-                            visible: ["calendar", "marks", "contour", "account"].some(key => root.panelVisible(key))
+                            visible: ["calendar", "marks", "marksLibrary", "contour", "account"].some(key => root.panelVisible(key))
                             SplitView.minimumWidth: Math.min(260, columns.width / 3)
                             SplitView.fillWidth: visible
                             UI.CalendarPane {
@@ -825,6 +826,27 @@ Item {
                                 Layout.preferredHeight: root.weightFor(panelKey)
                                 expanded: root.route !== "home"
                                 onExpandRequested: root.openPane(panelKey)
+                                caption: "Marks"
+                                account: nitorelLink
+                                active: root.opened && root.panelVisible(panelKey)
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                            }
+                            UI.MarksLibrary {
+                                id: marksLibrary
+                                onSetupRequested: page => root.openSettings(page)
+                                panelKey: "marksLibrary"
+                                visible: root.panelVisible(panelKey)
+                                Layout.row: 4
+                                Layout.column: 0
+                                baseBackground: root.appBackground
+                                foreground: root.appForeground
+                                accent: root.appAccent
+                                inset: layoutState.compact ? 8 : 12
+                                rowSpacing: layoutState.compact ? 4 : 7
+                                headerSize: layoutState.fontSize
+                                expanded: true
+                                onExpandRequested: root.go("home")
                                 caption: "Marks"
                                 account: nitorelLink
                                 active: root.opened && root.panelVisible(panelKey)

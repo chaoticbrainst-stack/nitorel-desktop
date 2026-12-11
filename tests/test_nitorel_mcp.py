@@ -134,7 +134,45 @@ class MarksDailyPlanner(unittest.TestCase):
                                                                   "query": "pdf", "collection_id": "c1"}))
         self.assertEqual([item["id"] for item in data["items"]], ["m1"])
         self.assertNotIn("secret", data["items"][0])
-        self.assertEqual(data["collections"], [{"id": "c1", "name": "Okuma"}])
+        self.assertEqual(data["collections"], [{"id": "c1", "name": "Okuma", "parentId": None}])
+
+    @patch.object(nitorel_mcp, "rpc")
+    def test_library_capabilities_follow_the_advertised_schemas(self, rpc):
+        old = [{"name": "list_marks", "inputSchema": {"properties": {"view": {"enum": ["inbox", "all"]}}}},
+               {"name": "update_mark", "inputSchema": {"properties": {"id": {}, "read": {}}}}, {"name": "save_mark"}]
+        rpc.return_value = {"tools": old}
+        caps = nitorel_mcp.account_details({"scope": "marks:read marks:write"}, "fixture", {})["capabilities"]
+        self.assertFalse(caps["marksLibrary"] or caps["marksEdit"])
+        new = [{"name": "list_marks", "inputSchema": {"properties": {"view": {"enum": ["inbox", "read", "archive", "all"]},
+                                                                     "tag": {}, "offset": {}}}},
+               {"name": "update_mark", "inputSchema": {"properties": {"title": {}, "note": {}, "tags": {}, "collection_id": {}}}},
+               {"name": "save_mark"}]
+        rpc.return_value = {"tools": new}
+        caps = nitorel_mcp.account_details({"scope": "marks:read marks:write"}, "fixture", {})["capabilities"]
+        self.assertTrue(caps["marksLibrary"] and caps["marksEdit"])
+        caps = nitorel_mcp.account_details({"scope": "marks:read"}, "fixture", {})["capabilities"]
+        self.assertTrue(caps["marksLibrary"])
+        self.assertFalse(caps["marksEdit"])
+
+    @patch.object(nitorel_mcp, "call")
+    def test_marks_library_list_and_content_edits(self, call):
+        call.return_value = {"view": "archive", "count": 0, "items": [], "collections": [{"id": "c2", "name": "Alt", "parentId": "c1"}],
+                             "tags": [{"tag": "pkm", "count": 3}, {"tag": 5}]}
+        data = self.run_op(call, "marks-list", {"view": "archive", "tag": " pkm ", "offset": 50})
+        self.assertEqual(call.call_args.args[2], {"view": "archive", "limit": nitorel_mcp.MARKS_PAGE, "tag": "pkm", "offset": 50})
+        self.assertEqual((data["tag"], data["offset"], data["tags"]), ("pkm", 50, [{"tag": "pkm", "count": 3}]))
+        self.assertEqual(data["collections"][0]["parentId"], "c1")
+        with self.assertRaises(ValueError):
+            self.run_op(call, "marks-list", {"offset": -1})
+        call.return_value = {"id": "m1", "operation_id": self.op}
+        self.run_op(call, "marks-update", {"id": "m1", "title": " T ", "note": "N", "tags": ["#pkm", " pkm", "", "okuma"],
+                                           "collection": "", "operationId": self.op})
+        self.assertEqual(call.call_args.args[2], {"id": "m1", "title": "T", "note": "N", "tags": ["pkm", "okuma"],
+                                                  "collection_id": None, "operation_id": self.op})
+        with self.assertRaises(nitorel_mcp.McpFailure):
+            self.run_op(call, "marks-update", {"id": "m1", "tags": ["t%d" % i for i in range(31)], "operationId": self.op})
+        with self.assertRaises(ValueError):
+            self.run_op(call, "marks-update", {"id": "m1", "operationId": self.op})
 
     @patch.object(nitorel_mcp, "call")
     def test_marks_requires_scope_and_valid_input_before_transport(self, call):
