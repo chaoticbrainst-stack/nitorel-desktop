@@ -21,6 +21,19 @@ export NITOREL_FIXTURE_DAY="$(date +%F)"
 export NITOREL_FIXTURE_DUMP="$scratch/dump-capture.json"
 export NITOREL_FIXTURE_HABIT="$scratch/habit-checked"
 export NITOREL_FIXTURE_STATE="$scratch/fixture-state"
+export NITOREL_FIXTURE_CONTOUR="$scratch/contour"
+mkdir -p "$NITOREL_FIXTURE_CONTOUR"
+python3 - "$NITOREL_FIXTURE_CONTOUR/flow.contour" <<'BOARD'
+import json, sys
+elements = [{"id": "a", "type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 50},
+            {"id": "ta", "type": "text", "containerId": "a", "text": "Sign in"},
+            {"id": "b", "type": "diamond", "x": 300, "y": 0, "width": 100, "height": 50},
+            {"id": "tb", "type": "text", "containerId": "b", "text": "Valid?"},
+            {"id": "e", "type": "arrow", "startBinding": {"elementId": "a"}, "endBinding": {"elementId": "b"}, "endArrowhead": "arrow"}]
+json.dump({"type": "contour-board", "schemaVersion": 1, "boardId": "b", "title": "Sign-in flow", "updatedAt": "2026-11-30T08:00:00Z",
+           "engine": {"name": "excalidraw", "package": "@excalidraw/excalidraw"}, "scene": {"elements": elements, "appState": {}, "files": {}},
+           "contour": {"contextVersion": 2}}, open(sys.argv[1], "w"))
+BOARD
 mkdir -p "$NITOREL_FIXTURE_STATE"
 export NITOREL_SCREENSHOT_PATH="${1:-}"
 if [[ -n "$NITOREL_SCREENSHOT_PATH" ]]; then
@@ -45,7 +58,7 @@ elif script == "tasks.py" and operation == "list":
                       {"id": "2", "title": "Prepare afternoon notes", "due": day+"T15:30:00", "projectId": "design", "priority": 1}],
             "projects": [{"id": "design", "name": "Product"}], "capabilities": {"create": True, "undo": True}}
 elif script == "nitorel_mcp.py" and operation == "account":
-    data = {"data": {"name": "Fixture", "capabilities": {"habitRead": True, "habitWrite": True, "dumpRead": True, "dumpWrite": True, "plannerRead": True, "marksOffered": True, "marksRead": True, "marksWrite": True, "dailyRead": True, "dailyWrite": True}}}
+    data = {"data": {"name": "Deniz Yılmaz", "email": "deniz@example.com", "pro": True, "capabilities": {"habitRead": True, "habitWrite": True, "habitWriteOffered": True, "dumpOffered": True, "dumpWriteOffered": True, "dumpRead": True, "dumpWrite": True, "plannerRead": True, "marksOffered": True, "marksRead": True, "marksWrite": True, "marksLibrary": True, "marksEdit": True, "dailyRead": True, "dailyWrite": True}}}
 elif script == "nitorel_mcp.py" and operation == "dump-list":
     import time
     name = json.loads(sys.stdin.read() or "{}").get("list", "")
@@ -90,13 +103,18 @@ elif script == "nitorel_mcp.py" and operation in {"marks-list", "marks-save", "m
     elif operation == "marks-update":
         for mark in marks:
             if mark["id"] == payload["id"]:
-                mark.update({{"read_later": "readLater"}.get(key, key): value for key, value in payload.items() if key not in {"id", "operationId"}})
+                mark.update({{"read_later": "readLater", "collection": "collectionId"}.get(key, key): value for key, value in payload.items() if key not in {"id", "operationId"}})
         data = {"data": {"id": payload["id"], "operation_id": payload["operationId"], "replayed": False}}
     else:
         view = payload.get("view", "inbox")
-        listed = [mark for mark in marks if (view != "inbox" or mark["inbox"]) and (view != "favorites" or mark["favorite"])]
-        data = {"data": {"view": view, "collection": payload.get("collection", ""), "query": payload.get("query", ""), "count": len(listed),
-                         "items": listed, "collections": [{"id": "c1", "name": "Research"}]}}
+        listed = [mark for mark in marks if mark.get("archived", False) == (view == "archive")
+                  and (view != "inbox" or mark["inbox"]) and (view != "favorites" or mark["favorite"])
+                  and (not payload.get("tag") or payload["tag"] in mark["tags"])
+                  and (not payload.get("collection") or mark["collectionId"] in {"c1": {"c1", "c2"}, "c2": {"c2"}}.get(payload["collection"], set()))]
+        data = {"data": {"view": view, "collection": payload.get("collection", ""), "tag": payload.get("tag", ""), "query": payload.get("query", ""),
+                         "offset": payload.get("offset", 0), "count": len(listed), "items": listed,
+                         "collections": [{"id": "c1", "name": "Research", "parentId": None}, {"id": "c2", "name": "Papers", "parentId": "c1"}],
+                         "tags": [{"tag": "pkm", "count": sum("pkm" in mark["tags"] for mark in marks)}]}}
     json.dump(marks, open(state_path, "w"))
 elif script == "nitorel_mcp.py" and operation in {"daily-get", "daily-put"}:
     state_path = os.path.join(os.environ["NITOREL_FIXTURE_STATE"], "daily.json")

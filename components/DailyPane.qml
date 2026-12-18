@@ -235,12 +235,6 @@ PanelFrame {
                 onClicked: pane.previewing = !pane.previewing
             }
             WorkspaceButton {
-                subtle: true
-                text: "Marks"
-                Accessible.name: pane.strings.t("Open Nitorel Marks")
-                onClicked: Qt.openUrlExternally("https://marks.nitorel.com/app")
-            }
-            WorkspaceButton {
                 primary: true
                 text: pane.strings.t("Save")
                 visible: !preference.autosave || pane.dirty

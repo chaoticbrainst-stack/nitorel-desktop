@@ -124,7 +124,7 @@ Rectangle {
                     leftPadding: 8
                     rightPadding: 8
                     font.pixelSize: 11
-                    text: frame.expanded ? strings.t("Restore") : strings.t("Expand")
+                    text: frame.expanded ? strings.t("Home") : strings.t("Open") + (Commons.I18n.rightToLeft ? " ←" : " →")
                     onClicked: frame.expandRequested()
                 }
             }

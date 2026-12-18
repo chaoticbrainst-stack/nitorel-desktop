@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 · Unreleased · Nitorel One
+
+- New Nitorel One shell: a top bar with the Nitorel logo, Nitoreldump, Nitorelhabit, Nitorelday, Nitorelmarks and Nitorelcontour, and a profile button. Each app button opens that app's page inside the window; nothing opens a browser. `Alt+1`…`Alt+5` open the apps, `Alt+0` or `Escape` returns home.
+- The home follows the One layout: Habit and Day on the left, the calendar and Marks in the middle, Dump on the right. Every card has **Open →** for its page.
+- The calendar card is a Monday–Sunday strip with each day's load and the chosen day's events and dated TickTick tasks. Its page has the full day, week and month calendar beside TickTick.
+- The Day page shows the next seven days from Nitorel Day next to the daily note.
+- New Contour page: lists `.contour` and `.excalidraw` boards in a chosen folder, shows their nodes and connections, copies the context as Markdown or Mermaid, and saves it as a new Markdown file beside the board. Boards are only read; nothing is overwritten.
+- The profile menu shows the account and opens Settings, My account and Sign out. Settings opens as a page below the top bar. My account shows the plan and each app's permission, with Authorize buttons for missing ones. Sign out asks first.
+- Nitorelmarks page is a full library: views (Inbox, Read later, Favorites, Read, Archive, All), the nested collection tree and tags on the left, search, paging and link capture in the middle, and the selected bookmark on the right with its status, collection, tags, title and note. Edits save with **Save** or `Ctrl+S`; unsaved edits are kept when you toggle a status and block switching to another bookmark until saved or discarded. Read/Archive views, tags, paging and content edits turn on when the Nitorel server advertises them (nitorelmarks #87, nitorel #530).
+- Dump now says it needs authorization (with a Set up button) when the server offers Dump but the permission was not granted, instead of calling it unavailable.
+
 ## 0.4.0 · Unreleased
 
 - Nitorel-focused module set: TickTick, Google and iCloud calendars, Nitorel Planner, Habit, Dump, Marks and a daily note.

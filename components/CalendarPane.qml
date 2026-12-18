@@ -7,7 +7,11 @@ import QtCore
 PanelFrame {
     id: pane
     property bool active: false
-    needsSetup: loadedRange !== "" && connected.length === 0
+    // The home card: a Monday–Sunday strip with each day's load, then the selected day's list.
+    // Calendar events and dated TickTick tasks share it; the full calendar opens on its own page.
+    property bool strip: false
+    property date stripDay: new Date()
+    needsSetup: loadedRange !== "" && connected.length === 0 && tasks.length === 0
     setupPage: 1
     property var tasks: []
     property string taskProvider: ""
@@ -145,6 +149,13 @@ PanelFrame {
         Qt.callLater(refresh)
     onCursorChanged: rangeDebounce.restart()
     onModeChanged: rangeDebounce.restart()
+    onStripChanged: if (strip) {
+        mode = "Week";
+        cursor = new Date();
+        stripDay = new Date();
+    }
+    Component.onCompleted: if (strip)
+        mode = "Week"
     Timer {
         id: rangeDebounce
         interval: 200
@@ -241,6 +252,104 @@ PanelFrame {
         anchors.fill: parent
         spacing: 8
         RowLayout {
+            visible: pane.strip
+            Layout.fillWidth: true
+            spacing: 5
+            Repeater {
+                model: pane.strip ? pane.range() : []
+                AbstractButton {
+                    id: stripCell
+                    required property var modelData
+                    readonly property bool today: pane.key(modelData) === pane.todayKey
+                    readonly property bool chosen: pane.key(modelData) === pane.key(pane.stripDay)
+                    readonly property int load: pane.entries(modelData).length
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 54
+                    hoverEnabled: true
+                    Accessible.name: pane.formatDate(modelData, "dddd d MMMM")
+                    onClicked: pane.stripDay = modelData
+                    background: Rectangle {
+                        radius: 7
+                        color: stripCell.chosen ? Qt.alpha(pane.accent, 0.16) : stripCell.hovered ? pane.elevated : "transparent"
+                        border.color: stripCell.chosen ? pane.accent : stripCell.today ? Qt.alpha(pane.accent, 0.5) : Qt.alpha(pane.outline, 0.7)
+                        border.width: 1
+                    }
+                    contentItem: Column {
+                        spacing: 1
+                        topPadding: 5
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: pane.formatDate(stripCell.modelData, "ddd")
+                            textFormat: Text.PlainText
+                            color: stripCell.today ? pane.accent : pane.muted
+                            font.pixelSize: 10
+                        }
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: Qt.formatDate(stripCell.modelData, "d")
+                            textFormat: Text.PlainText
+                            color: stripCell.today ? pane.accent : pane.foreground
+                            font.pixelSize: 17
+                            font.bold: stripCell.today
+                        }
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 2
+                            height: 5
+                            Repeater {
+                                model: Math.min(stripCell.load, 4)
+                                Rectangle {
+                                    width: 4
+                                    height: 4
+                                    radius: 2
+                                    color: pane.accent
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text {
+            visible: pane.strip
+            Layout.fillWidth: true
+            text: pane.formatDate(pane.stripDay, "dddd, d MMMM")
+            textFormat: Text.PlainText
+            color: pane.muted
+            font.pixelSize: 11
+            font.bold: true
+        }
+        ListView {
+            visible: pane.strip
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            spacing: 3
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            model: pane.strip ? pane.entries(pane.stripDay) : []
+            delegate: EntryChip {
+                required property var modelData
+                entry: modelData
+                width: ListView.view.width
+            }
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 16
+                visible: parent.count === 0
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: pane.strings.t("Nothing dated on this day. Events and dated tasks show up here.")
+                textFormat: Text.PlainText
+                color: pane.muted
+                font.pixelSize: 12
+            }
+        }
+        RowLayout {
+            visible: !pane.strip
             Layout.fillWidth: true
             spacing: 4
             WorkspaceButton {
@@ -315,7 +424,7 @@ PanelFrame {
         }
         ScrollView {
             id: schedule
-            visible: pane.mode !== "Month"
+            visible: !pane.strip && pane.mode !== "Month"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -378,7 +487,7 @@ PanelFrame {
             }
         }
         ColumnLayout {
-            visible: pane.mode === "Month"
+            visible: !pane.strip && pane.mode === "Month"
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 2
